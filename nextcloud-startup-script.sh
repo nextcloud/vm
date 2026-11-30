@@ -333,6 +333,9 @@ printf "\nGenerating new SSH keys for the server...\n"
 rm -v /etc/ssh/ssh_host_*
 dpkg-reconfigure openssh-server
 
+# Generate a new self-signed certificate for the server
+generate_snakeoil_cert
+
 # Generate new PostgreSQL password
 print_text_in_color "$ICyan" "Generating new PostgreSQL password..."
 check_command bash "$SCRIPTS/change_db_pass.sh"
