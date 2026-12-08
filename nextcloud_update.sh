@@ -334,6 +334,12 @@ then
     nextcloud_logrotate
 fi
 
+# coturn can't write to $VMLOGS, so it logs to syslog
+if [ -f /etc/turnserver.conf ]
+then
+    sed -i "s|^log-file=$VMLOGS/turnserver.log$|syslog|" /etc/turnserver.conf
+fi
+
 # Remove the local lib.sh since it's causing issues with new functions (2020-06-01)
 if [ -f "$SCRIPTS"/lib.sh ]
 then

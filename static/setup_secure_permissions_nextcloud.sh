@@ -63,6 +63,10 @@ print_text_in_color "$ICyan" "chown Directories"
 chown -R "${rootuser}":"${htgroup}" "${VMLOGS}"/
 chown "${htuser}":"${htgroup}" "${VMLOGS}"/nextcloud.log
 chown "${htuser}":"${htgroup}" "${VMLOGS}"/audit.log
+if [ -f "${VMLOGS}"/files_inotify.log ]
+then
+    chown "${htuser}":"${htgroup}" "${VMLOGS}"/files_inotify.log
+fi
 chown -R "${rootuser}":"${htgroup}" "${NCPATH}"/
 chown -R "${htuser}":"${htgroup}" "${NCPATH}"/apps/
 chown -R "${htuser}":"${htgroup}" "${NCPATH}"/config/
