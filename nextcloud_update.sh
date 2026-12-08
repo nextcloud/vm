@@ -142,10 +142,10 @@ then
     # Create backup first
     if [ -f "$SCRIPTS/daily-borg-backup.sh" ] && does_snapshot_exist "NcVM-snapshot"
     then
-        rm -f /tmp/DAILY_BACKUP_CREATION_SUCCESSFUL
+        rm -f /run/DAILY_BACKUP_CREATION_SUCCESSFUL
         export SKIP_DAILY_BACKUP_CHECK=1
         bash "$SCRIPTS/daily-borg-backup.sh"
-        if ! [ -f "/tmp/DAILY_BACKUP_CREATION_SUCCESSFUL" ]
+        if ! [ -f "/run/DAILY_BACKUP_CREATION_SUCCESSFUL" ]
         then
             notify_admin_gui "Update failed because backup could not be created!" \
             "Could not create a backup! $(date +%T)"
@@ -620,6 +620,20 @@ then
     fi
 fi
 
+# Replace the self-signed RSA-2048 snakeoil cert once, since VM images shipped the same key to every install
+# Certs signed by another CA (e.g. placed there by the admin) are left untouched
+SNAKEOIL_CERT=/etc/ssl/certs/ssl-cert-snakeoil.pem
+if [ -f "$SNAKEOIL_CERT" ] \
+&& openssl x509 -in "$SNAKEOIL_CERT" -noout -text | grep -q "Public-Key: (2048 bit)" \
+&& [ "$(openssl x509 -in "$SNAKEOIL_CERT" -noout -issuer | sed 's/^issuer=//')" = "$(openssl x509 -in "$SNAKEOIL_CERT" -noout -subject | sed 's/^subject=//')" ]
+then
+    generate_snakeoil_cert
+    notify_admin_gui \
+    "Self-signed certificate replaced" \
+    "The self-signed (snakeoil) certificate was replaced with a new, unique ECDSA certificate. \
+If you accepted the old one in a browser or client, you need to accept the new one once."
+fi
+
 # Get latest Maxmind databse for Geoblock
 if grep -q "^#Geoip-block" /etc/apache2/apache2.conf
 then
@@ -688,16 +702,16 @@ we have removed Watchtower from this server. Updates will now happen for each co
     if is_docker_running && docker ps -a --format '{{.Image}}' | grep -Eq "bitwardenrs/server:latest";
     then
         print_text_in_color "$ICyan" "Updating Bitwarden RS. This can take a while..."
-        docker pull assaflavie/runlike &>/dev/null
-        echo '#/bin/bash' > /tmp/bitwarden-conf
-        chmod 700 /tmp/bitwarden-conf
-        docker run --rm -v /var/run/docker.sock:/var/run/docker.sock assaflavie/runlike -p bitwarden_rs >> /tmp/bitwarden-conf
-        sed -i 's|bitwardenrs/server:latest|vaultwarden/server:latest|' /tmp/bitwarden-conf
+        docker pull "$RUNLIKE_IMAGE" &>/dev/null
+        BITWARDEN_CONF="$(mktemp)"
+        echo '#!/bin/bash' > "$BITWARDEN_CONF"
+        docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$RUNLIKE_IMAGE" -p bitwarden_rs >> "$BITWARDEN_CONF"
+        sed -i 's|bitwardenrs/server:latest|vaultwarden/server:latest|' "$BITWARDEN_CONF"
         docker stop bitwarden_rs
         docker rm bitwarden_rs
-        if ! DOCKER_RUN_OUTPUT=$(bash /tmp/bitwarden-conf 2>&1)
+        if ! DOCKER_RUN_OUTPUT=$(bash "$BITWARDEN_CONF" 2>&1)
         then
-            check_command cp /tmp/bitwarden-conf "$SCRIPTS"
+            check_command cp "$BITWARDEN_CONF" "$SCRIPTS/bitwarden-conf"
             chmod 700 "$SCRIPTS/bitwarden-conf"
             notify_admin_gui "Could not update Bitwarden RS." "Please recreate the docker container yourself.
 You can find its config here: $SCRIPTS/bitwarden-conf
@@ -710,7 +724,7 @@ $DOCKER_RUN_OUTPUT"
         else
             docker image prune -a -f
         fi
-        rm -f /tmp/bitwarden-conf
+        rm -f "$BITWARDEN_CONF"
     else
         docker_update_specific 'bitwarden_rs' "Bitwarden RS"
     fi
@@ -758,8 +772,8 @@ $DOCKER_RUN_OUTPUT"
     do
         if [ "$(docker inspect -f '{{index .Config.Labels "com.centurylinklabs.watchtower.enable"}}' "$aio" 2>/dev/null)" = "false" ]
         then
-            docker pull assaflavie/runlike &>/dev/null
-            if AIO_RUN=$(docker run --rm -v /var/run/docker.sock:/var/run/docker.sock assaflavie/runlike "$aio")
+            docker pull "$RUNLIKE_IMAGE" &>/dev/null
+            if AIO_RUN=$(docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$RUNLIKE_IMAGE" "$aio")
             then
                 docker stop "$aio"
                 docker rm "$aio"
