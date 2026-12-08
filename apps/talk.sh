@@ -146,10 +146,6 @@ fi
 check_command install_if_not coturn
 check_command sed -i '/TURNSERVER_ENABLED/c\TURNSERVER_ENABLED=1' /etc/default/coturn
 
-# Create log for coturn
-install -d -m 777 "$VMLOGS"
-install -o turnserver -g turnserver -m 660 /dev/null /var/log
-
 # Generate $TURN_CONF
 cat << TURN_CREATE > "$TURN_CONF"
 listening-port=$TURN_PORT
@@ -163,8 +159,7 @@ stale-nonce
 no-loopback-peers
 no-multicast-peers
 no-stdout-log
-simple-log
-log-file=$VMLOGS/turnserver.log
+syslog
 allowed-peer-ip=127.0.0.1
 # Enable for better security, might disconect calls though (remove the # and restart coturn)
 # denied-peer-ip=0.0.0.0-0.255.255.255
