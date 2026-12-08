@@ -978,14 +978,11 @@ install_if_not ssl-cert
 print_text_in_color "$ICyan" "Generating new self-signed RSA-4096 certificate..."
 local cn
 cn="$(hostname -f 2>/dev/null || hostname)"
-(
-    umask 077
-    check_command openssl req -x509 -nodes -days 3650 \
-        -newkey rsa:4096 \
-        -subj "/CN=$cn" -addext "subjectAltName=DNS:$cn" \
-        -keyout /etc/ssl/private/ssl-cert-snakeoil.key \
-        -out /etc/ssl/certs/ssl-cert-snakeoil.pem
-)
+check_command openssl req -x509 -nodes -days 3650 \
+    -newkey rsa:4096 \
+    -subj "/CN=$cn" -addext "subjectAltName=DNS:$cn" \
+    -keyout /etc/ssl/private/ssl-cert-snakeoil.key \
+    -out /etc/ssl/certs/ssl-cert-snakeoil.pem
 chown root:ssl-cert /etc/ssl/private/ssl-cert-snakeoil.key
 chmod 640 /etc/ssl/private/ssl-cert-snakeoil.key
 chmod 644 /etc/ssl/certs/ssl-cert-snakeoil.pem

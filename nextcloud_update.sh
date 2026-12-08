@@ -624,8 +624,7 @@ fi
 # Certs signed by another CA (e.g. placed there by the admin) are left untouched
 SNAKEOIL_CERT=/etc/ssl/certs/ssl-cert-snakeoil.pem
 if [ -f "$SNAKEOIL_CERT" ] \
-&& openssl x509 -in "$SNAKEOIL_CERT" -noout -text | grep -q "Public Key Algorithm: rsaEncryption" \
-&& [ "$(openssl x509 -in "$SNAKEOIL_CERT" -noout -text | grep -oP 'Public-Key: \(\K[0-9]+')" -lt 4096 ] \
+&& openssl x509 -in "$SNAKEOIL_CERT" -noout -text | grep -q "Public-Key: (2048 bit)" \
 && [ "$(openssl x509 -in "$SNAKEOIL_CERT" -noout -issuer | sed 's/^issuer=//')" = "$(openssl x509 -in "$SNAKEOIL_CERT" -noout -subject | sed 's/^subject=//')" ]
 then
     generate_snakeoil_cert

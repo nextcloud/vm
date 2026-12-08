@@ -761,7 +761,7 @@ fi
 install_if_not figlet
 
 # To be able to use snakeoil certs
-generate_snakeoil_cert
+install_if_not ssl-cert
 
 # Generate $HTTP_CONF
 if [ ! -f "$SITES_AVAILABLE"/"$HTTP_CONF" ]
