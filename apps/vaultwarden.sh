@@ -237,7 +237,6 @@ docker run -d --name vaultwarden \
   -e LOG_FILE=/data/vaultwarden.log \
   -e LOG_LEVEL=warn \
   -v /home/vaultwarden/:/data/ \
-  -v /etc/timezone:/etc/timezone:ro \
   -v /etc/localtime:/etc/localtime:ro \
   --restart always \
   vaultwarden/server:latest

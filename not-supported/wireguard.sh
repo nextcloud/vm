@@ -257,7 +257,7 @@ if ! docker run -d \
 --sysctl net.ipv6.conf.all.disable_ipv6=0 \
 --sysctl net.ipv6.conf.all.forwarding=1 \
 --sysctl net.ipv6.conf.default.forwarding=1 \
--e TZ="$(cat /etc/timezone)" \
+-e TZ="$(timedatectl show -p Timezone --value)" \
 -e INSECURE=true \
 -e PORT="$WIREGUARD_WEB_PORT" \
 -e INIT_ENABLED=true \

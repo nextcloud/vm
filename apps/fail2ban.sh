@@ -139,7 +139,7 @@ install_if_not fail2ban -y
 check_command update-rc.d fail2ban disable
 
 # Set timezone
-nextcloud_occ config:system:set logtimezone --value="$(cat /etc/timezone)"
+nextcloud_occ config:system:set logtimezone --value="$(timedatectl show -p Timezone --value)"
 
 # Create nextcloud.conf file
 # Using https://docs.nextcloud.com/server/stable/admin_manual/installation/harden_server.html#setup-a-filter-and-a-jail-for-nextcloud
