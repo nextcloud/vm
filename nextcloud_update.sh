@@ -109,6 +109,12 @@ then
     fi
 fi
 
+# An empty log timezone breaks the log viewer
+if [ -z "$(nextcloud_occ_no_check config:system:get logtimezone)" ]
+then
+    nextcloud_occ config:system:set logtimezone --value="$(timedatectl show -p Timezone --value)"
+fi
+
 # Add aliases
 if [ -f /root/.bash_aliases ]
 then
