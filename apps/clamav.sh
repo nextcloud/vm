@@ -224,9 +224,10 @@ then
     FIND_OPTS+=(-ctime -7)
 fi
 
-# Find all applicable files (mktemp creates the list readable only by root)
+# Find all applicable files (mktemp creates the list and the log readable only by root)
 SCANLIST="\$(mktemp)"
-trap 'rm -f "\$SCANLIST"' EXIT
+SCANLOG="\$(mktemp)"
+trap 'rm -f "\$SCANLIST" "\$SCANLOG"' EXIT
 find / "\${FIND_OPTS[@]}" | tee "\$SCANLIST"
 
 # Run the scan
@@ -236,7 +237,7 @@ clamscan \
 --max-filesize=1000M \
 --pcre-max-filesize=1000M \
 "$EXCLUDE_AV_PATH" \
-| tee "$VMLOGS/clamav-fullscan.log"
+| tee "\$SCANLOG"
 
 # Set the full-scan variable to done
 if [ -z "\$FULLSCAN_DONE" ]
@@ -244,8 +245,8 @@ then
     sed -i "s|^FULLSCAN_DONE.*|FULLSCAN_DONE=1|"  "$SCRIPTS"/clamav-fullscan.sh
 fi
 
-INFECTED_FILES_LOG="\$(sed -n '/----------- SCAN SUMMARY -----------/,\$p' $VMLOGS/clamav-fullscan.log)"
-INFECTED_FILES="\$(grep 'FOUND$' $VMLOGS/clamav-fullscan.log)"
+INFECTED_FILES_LOG="\$(sed -n '/----------- SCAN SUMMARY -----------/,\$p' "\$SCANLOG")"
+INFECTED_FILES="\$(grep 'FOUND$' "\$SCANLOG")"
 
 if [ -z "$INFECTED_FILES" ]
 then
@@ -259,6 +260,9 @@ then
     notify_admin_gui "Your weekly full-scan ClamAV report" "\$INFECTED_FILES_LOG\n
 \$INFECTED_FILES"
 fi
+
+# www-data owns $VMLOGS, so only write the log there as www-data
+sudo -u www-data tee "$VMLOGS/clamav-fullscan.log" < "\$SCANLOG" > /dev/null
 CLAMAV_REPORT
 
 # Make the script executable
@@ -267,10 +271,6 @@ chmod +x "$SCRIPTS"/clamav-fullscan.sh
 # Create the cronjob
 crontab -u root -l | grep -v "$SCRIPTS/clamav-fullscan.sh" | crontab -u root -
 crontab -u root -l | { cat; echo "0 10 * * 7 $SCRIPTS/clamav-fullscan.sh > /dev/null"; } | crontab -u root -
-
-# Create the log-file
-touch "$VMLOGS"/clamav-fullscan.log
-chown clamav:clamav "$VMLOGS"/clamav-fullscan.log
 
 # Inform the user
 msg_box "The full scan was successfully set up.
