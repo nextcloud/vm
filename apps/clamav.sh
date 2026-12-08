@@ -248,7 +248,7 @@ fi
 INFECTED_FILES_LOG="\$(sed -n '/----------- SCAN SUMMARY -----------/,\$p' "\$SCANLOG")"
 INFECTED_FILES="\$(grep 'FOUND$' "\$SCANLOG")"
 
-if [ -z "$INFECTED_FILES" ]
+if [ -z "\$INFECTED_FILES" ]
 then
     INFECTED_FILES="No infected files found"
 fi
