@@ -123,7 +123,6 @@ docker run \
 --network=host \
 -e PLEX_UID="$PLEX_UID" \
 -e PLEX_GID="$PLEX_GID" \
--v /etc/timezone:/etc/timezone:ro \
 -v /etc/localtime:/etc/localtime:ro \
 -v /home/plex/config:/config \
 -v /home/plex/transcode:/transcode \

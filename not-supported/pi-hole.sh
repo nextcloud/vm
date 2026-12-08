@@ -278,7 +278,7 @@ if ! docker run -d \
 -p 53:53/tcp \
 -p 53:53/udp \
 -p 127.0.0.1:"$PIHOLE_WEB_PORT":"$PIHOLE_WEB_PORT"/tcp \
--e TZ="$(cat /etc/timezone)" \
+-e TZ="$(timedatectl show -p Timezone --value)" \
 -e FTLCONF_webserver_api_password="$PASSWORD" \
 -e FTLCONF_dns_listeningMode=all \
 -e FTLCONF_webserver_port="$PIHOLE_WEB_PORT" \

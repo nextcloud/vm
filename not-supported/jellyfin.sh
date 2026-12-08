@@ -252,9 +252,8 @@ if ! docker run \
 --name jellyfin \
 --restart always \
 --network=host \
--e TZ="$(cat /etc/timezone)" \
+-e TZ="$(timedatectl show -p Timezone --value)" \
 -e JELLYFIN_PublishedServerUrl="https://$SUBDOMAIN" \
--v /etc/timezone:/etc/timezone:ro \
 -v /etc/localtime:/etc/localtime:ro \
 -v /home/plex/jellyfin/config:/config \
 -v /home/plex/jellyfin/cache:/cache \
