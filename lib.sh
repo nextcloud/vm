@@ -2072,11 +2072,15 @@ docker-compose_update() {
 if is_docker_running && docker ps -a --format "{{.Names}}" | grep -q "^$1$"
 then
     cd "$3"
+    local image_id && image_id=$(docker inspect -f '{{.Image}}' "$1")
     docker compose pull
     docker compose up -d --remove-orphans
     docker image prune -a -f
-    print_text_in_color "$IGreen" "$2 docker image just got updated!"
-    echo "Docker image just got updated! We just updated $2 docker image automatically! $(date +%Y%m%d)" >> "$VMLOGS"/update.log
+    if [ "$(docker inspect -f '{{.Image}}' "$1")" != "$image_id" ]
+    then
+        print_text_in_color "$IGreen" "$2 docker image just got updated!"
+        echo "Docker image just got updated! We just updated $2 docker image automatically! $(date +%Y%m%d)" >> "$VMLOGS"/update.log
+    fi
 fi
 }
 
