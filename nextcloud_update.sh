@@ -620,6 +620,20 @@ then
     fi
 fi
 
+# Replace the self-signed RSA-2048 snakeoil cert once, since VM images shipped the same key to every install
+# Certs signed by another CA (e.g. placed there by the admin) are left untouched
+SNAKEOIL_CERT=/etc/ssl/certs/ssl-cert-snakeoil.pem
+if [ -f "$SNAKEOIL_CERT" ] \
+&& openssl x509 -in "$SNAKEOIL_CERT" -noout -text | grep -q "Public-Key: (2048 bit)" \
+&& [ "$(openssl x509 -in "$SNAKEOIL_CERT" -noout -issuer | sed 's/^issuer=//')" = "$(openssl x509 -in "$SNAKEOIL_CERT" -noout -subject | sed 's/^subject=//')" ]
+then
+    generate_snakeoil_cert
+    notify_admin_gui \
+    "Self-signed certificate replaced" \
+    "The self-signed (snakeoil) certificate was replaced with a new, unique ECDSA certificate. \
+If you accepted the old one in a browser or client, you need to accept the new one once."
+fi
+
 # Get latest Maxmind databse for Geoblock
 if grep -q "^#Geoip-block" /etc/apache2/apache2.conf
 then
