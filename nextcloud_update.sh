@@ -773,8 +773,8 @@ $DOCKER_RUN_OUTPUT"
             fi
         fi
     fi
-    # The AIO images tell Watchtower to skip them, so recreate these containers once with that label set to true
-    for aio in talk-recording imaginary
+    # These images tell Watchtower to skip them, so recreate these containers once with that label set to true
+    for aio in talk-recording imaginary appapi-harp
     do
         if [ "$(docker inspect -f '{{index .Config.Labels "com.centurylinklabs.watchtower.enable"}}' "$aio" 2>/dev/null)" = "false" ]
         then
