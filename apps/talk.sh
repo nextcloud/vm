@@ -577,7 +577,7 @@ docker run -t -d -p "$TURN_RECORDING_HOST":"$TURN_RECORDING_HOST_PORT":"$TURN_RE
 -e NC_DOMAIN="${TURN_DOMAIN}" \
 -e HPB_DOMAIN="${SUBDOMAIN}" \
 -e HPB_PATH=/ \
--e TZ="$(cat /etc/timezone)" \
+-e TZ="$(timedatectl show -p Timezone --value)" \
 -e RECORDING_SECRET="${TURN_RECORDING_SECRET}" \
 -e INTERNAL_SECRET="${TURN_INTERNAL_SECRET}" \
 ghcr.io/nextcloud-releases/aio-talk-recording:latest

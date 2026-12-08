@@ -29,7 +29,7 @@ else
 fi
 
 # Get the correct timezone switch
-if [ "$(cat /etc/timezone)" = "Etc/UTC" ]
+if [ "$(timedatectl show -p Timezone --value)" = "Etc/UTC" ]
 then
     TIMEZONE_SWITCH="ON"
 else
@@ -65,7 +65,7 @@ choice=$(whiptail --title "$TITLE" --checklist \
 "Choose what you want to change.
 $CHECKLIST_GUIDE\n\n$RUN_LATER_GUIDE" "$WT_HEIGHT" "$WT_WIDTH" 4 \
 "Keyboard Layout" "(Change the keyboard layout from '$KEYBOARD_LAYOUT')" "$KEYBOARD_LAYOUT_SWITCH" \
-"Timezone" "(Change the timezone from $(cat /etc/timezone))" "$TIMEZONE_SWITCH" \
+"Timezone" "(Change the timezone from $(timedatectl show -p Timezone --value))" "$TIMEZONE_SWITCH" \
 "Locate Mirror" "(Change the apt repo for better download performance)" "$MIRROR_SWITCH" 3>&1 1>&2 2>&3)
 
 case "$choice" in
@@ -96,7 +96,7 @@ the server will be rebooted. After the reboot, please login as usual and run thi
     ;;&
     *"Timezone"*)
         SUBTITLE="Timezone"
-        msg_box "Current timezone is $(cat /etc/timezone)" "$SUBTITLE"
+        msg_box "Current timezone is $(timedatectl show -p Timezone --value)" "$SUBTITLE"
         if ! yesno_box_yes "Do you want to change the timezone?" "$SUBTITLE"
         then
             print_text_in_color "$ICyan" "Not changing timezone..."
@@ -108,10 +108,10 @@ the server will be rebooted. After the reboot, please login as usual and run thi
                 if ! [ -f "$SCRIPTS/nextcloud-startup-script.sh" ]
                 then
                     # Change timezone in PHP
-                    sed -i "s|;date.timezone.*|date.timezone = $(cat /etc/timezone)|g" "$PHP_INI"
+                    sed -i "s|;date.timezone.*|date.timezone = $(timedatectl show -p Timezone --value)|g" "$PHP_INI"
 
                     # Change timezone for logging
-                    nextcloud_occ config:system:set logtimezone --value="$(cat /etc/timezone)"
+                    nextcloud_occ config:system:set logtimezone --value="$(timedatectl show -p Timezone --value)"
                     msg_box "The timezone was changed successfully." "$SUBTITLE"
                 fi
             fi
