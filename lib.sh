@@ -990,6 +990,24 @@ chmod 640 /etc/ssl/private/ssl-cert-snakeoil.key
 chmod 644 /etc/ssl/certs/ssl-cert-snakeoil.pem
 }
 
+# Rotate the Nextcloud logs with logrotate, since www-data can't rename files in $VMLOGS
+nextcloud_logrotate() {
+install_if_not logrotate
+nextcloud_occ config:system:set log_rotate_size --value=0
+cat << NEXTCLOUD_CONF > /etc/logrotate.d/nextcloud.log.conf
+$VMLOGS/nextcloud.log {
+daily
+rotate 10
+copytruncate
+}
+$VMLOGS/audit.log {
+daily
+rotate 10
+copytruncate
+}
+NEXTCLOUD_CONF
+}
+
 restart_webserver() {
 # https://github.com/nextcloud/vm/issues/2358
 sleep 2

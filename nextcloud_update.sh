@@ -327,6 +327,13 @@ else
     chmod +x "$SECURE"
 fi
 
+# Root writes logs to $VMLOGS too, so it must not be owned by www-data
+if [ "$(stat -c %U "$VMLOGS")" != "root" ]
+then
+    bash "$SECURE"
+    nextcloud_logrotate
+fi
+
 # Remove the local lib.sh since it's causing issues with new functions (2020-06-01)
 if [ -f "$SCRIPTS"/lib.sh ]
 then

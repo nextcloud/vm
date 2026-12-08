@@ -36,7 +36,9 @@ print_text_in_color "$IGreen" "Setting secure permissions..."
 print_text_in_color "$ICyan" "Creating possible missing Directories"
 mkdir -p "$NCPATH"/data
 mkdir -p "$NCPATH"/updater
-install -d -m 777 "$VMLOGS"
+# Root writes logs to $VMLOGS too, so only root may create files there, and none may be symlinks
+install -d -o "${rootuser}" -g "${htgroup}" -m 750 "$VMLOGS"
+find "$VMLOGS" -type l -delete
 install -o "${htuser}" -g "${htgroup}" -m 660 /dev/null /var/log
 mkdir -p "${NCDATA}"
 
@@ -59,7 +61,6 @@ find "${VMLOGS}"/nextcloud.log -type f -print0 | xargs -0 chmod 0640
 
 print_text_in_color "$ICyan" "chown Directories"
 chown -R "${rootuser}":"${htgroup}" "${VMLOGS}"/
-chown "${htuser}":"${htgroup}" "${VMLOGS}"/
 chown "${htuser}":"${htgroup}" "${VMLOGS}"/nextcloud.log
 chown "${htuser}":"${htgroup}" "${VMLOGS}"/audit.log
 chown -R "${rootuser}":"${htgroup}" "${NCPATH}"/

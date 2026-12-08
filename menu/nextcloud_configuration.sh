@@ -37,8 +37,7 @@ $CHECKLIST_GUIDE\n\n$RUN_LATER_GUIDE" "$WT_HEIGHT" "$WT_WIDTH" 4 \
 "Disable workspaces" "(Disable top notes in GUI)" OFF \
 "Disable user flows" "(Disable user settings for Nextcloud Flow)" OFF \
 "Check 0-Byte files" "(Check if files are 0-byte (empty/corrupted))" OFF \
-"Update mimetype list" "(Update Nextclouds internal mimetype database)" OFF \
-"Enable logrotate" "(Use logrotate to keep more Nextcloud logs)" OFF 3>&1 1>&2 2>&3)
+"Update mimetype list" "(Update Nextclouds internal mimetype database)" OFF 3>&1 1>&2 2>&3)
 
 case "$choice" in
     *"AppAPI"*)
@@ -110,34 +109,6 @@ This option is recommended to be run after every major Nextcloud update." "Updat
             print_text_in_color "$ICyan" "Updating Nextclouds internal mimetype database..."
             nextcloud_occ maintenance:mimetype:update-js
             nextcloud_occ maintenance:mimetype:update-db
-        fi
-    ;;&
-    *"Enable logrotate"*)
-        SUBTITLE="Enable logrotate"
-        msg_box "This option enables logrotate for Nextcloud logs to keep all logs for 10 days" "$SUBTITLE"
-        if yesno_box_yes "Do you want to enable logrotate for Nextcloud logs?" "$SUBTITLE"
-        then
-            # Set logrotate (without size restriction)
-            nextcloud_occ config:system:set log_rotate_size --value=0
-
-            # Configure logrotate to rotate logs for us (max 10, every day a new one)
-            cat << NEXTCLOUD_CONF > /etc/logrotate.d/nextcloud.log.conf
-$VMLOGS/nextcloud.log {
-daily
-rotate 10
-copytruncate
-}
-$VMLOGS/audit.log {
-daily
-rotate 10
-copytruncate
-}
-NEXTCLOUD_CONF
-
-            # Set needed ownership for the Nextcloud log folder to work correctly
-            chown www-data:www-data "${VMLOGS}"/
-            
-            msg_box "Logrotate was successfully enabled." "$SUBTITLE"
         fi
     ;;&
     *)
