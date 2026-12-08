@@ -2166,7 +2166,7 @@ prettify_json() {
 # "Subject" \
 # "Message"
 #
-# nextcloud_occ_no_check notification:generate -l "$2" "$admin" "$1"
+# nextcloud_occ_no_check notification:generate --long-message="$2" "$admin" "$1"
 notify_admin_gui() {
 local NC_USERS
 local user
@@ -2195,7 +2195,7 @@ fi
 for admin in "${NC_ADMIN_USER[@]}"
 do
     print_text_in_color "$IGreen" "Posting '$1' to: $admin"
-    nextcloud_occ_no_check notification:generate -l "$2" "$admin" "$(hostname -f): $1"
+    nextcloud_occ_no_check notification:generate --long-message="$2" "$admin" "$(hostname -f): $1"
 done
 }
 
