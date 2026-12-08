@@ -972,6 +972,22 @@ Additional Apps --> $1."
 fi
 }
 
+# Replace the RSA-2048 snakeoil cert from the ssl-cert package with a unique ECDSA one
+generate_snakeoil_cert() {
+install_if_not ssl-cert
+print_text_in_color "$ICyan" "Generating new self-signed ECDSA certificate..."
+local cn
+cn="$(hostname -f 2>/dev/null || hostname)"
+check_command openssl req -x509 -nodes -days 3650 \
+    -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 \
+    -subj "/CN=$cn" -addext "subjectAltName=DNS:$cn" \
+    -keyout /etc/ssl/private/ssl-cert-snakeoil.key \
+    -out /etc/ssl/certs/ssl-cert-snakeoil.pem
+chown root:ssl-cert /etc/ssl/private/ssl-cert-snakeoil.key
+chmod 640 /etc/ssl/private/ssl-cert-snakeoil.key
+chmod 644 /etc/ssl/certs/ssl-cert-snakeoil.pem
+}
+
 restart_webserver() {
 # https://github.com/nextcloud/vm/issues/2358
 sleep 2
