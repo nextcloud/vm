@@ -630,7 +630,7 @@ then
     generate_snakeoil_cert
     notify_admin_gui \
     "Self-signed certificate replaced" \
-    "The self-signed (snakeoil) certificate was replaced with a new, unique RSA-4096 certificate. \
+    "The self-signed (snakeoil) certificate was replaced with a new, unique ECDSA certificate. \
 If you accepted the old one in a browser or client, you need to accept the new one once."
 fi
 
