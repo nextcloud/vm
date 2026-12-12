@@ -152,8 +152,6 @@ OpenPGP_fingerprint='28806A878AE423A28372792ED75899B9A724937A'
 SITES_AVAILABLE="/etc/apache2/sites-available"
 LETSENCRYPTPATH="/etc/letsencrypt"
 CERTFILES="$LETSENCRYPTPATH/live"
-DHPARAMS_TLS="$CERTFILES/$TLSDOMAIN/dhparam.pem"
-DHPARAMS_SUB="$CERTFILES/$SUBDOMAIN/dhparam.pem"
 TLS_CONF="nextcloud_tls_domain_self_signed.conf"
 HTTP_CONF="nextcloud_http_domain_self_signed.conf"
 # Collabora App
@@ -1121,11 +1119,6 @@ print_text_in_color "$ICyan" "Generating new TLS cert with DNS and deSEC, please
 # Renew with DNS by default
 if certbot certonly --manual --text --key-type ecdsa --renew-by-default --server https://acme-v02.api.letsencrypt.org/directory --no-eff-email --agree-tos --preferred-challenges dns --manual-auth-hook "$SCRIPTS"/deSEC/hook.sh --manual-cleanup-hook "$SCRIPTS"/deSEC/hook.sh -d "$1"
 then
-    # Generate DHparams cipher
-    if [ ! -f "$DHPARAMS_TLS" ]
-    then
-        openssl dhparam -out "$DHPARAMS_TLS" 2048
-    fi
     # Choose which port for public access
     msg_box "You will now be able to choose which port you want to put your Nextcloud on for public access.\n
 The default port is 443 for HTTPS and if you don't change port, that's the port we will use.\n
