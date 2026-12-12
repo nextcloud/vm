@@ -103,12 +103,6 @@ fi
 # To get the correct version for the Apache conf file
 check_php
 
-# Only add TLS 1.3 on supported Ubuntu releases
-if version "$SUPPORTED_VERSION_MIN" "$DISTRO" "$SUPPORTED_VERSION_MAX"
-then
-    TLS13="+TLSv1.3"
-fi
-
 # Fix zero file sizes
 # See https://github.com/nextcloud/server/issues/3056
 if version "$SUPPORTED_VERSION_MIN" "$DISTRO" "$SUPPORTED_VERSION_MAX"
@@ -161,12 +155,11 @@ then
         SetHandler "proxy:unix:/run/php/php$PHPVER-fpm.nextcloud.sock|fcgi://localhost"
     </FilesMatch>
 
-    # Intermediate configuration
+    # Modern configuration
     Header add Strict-Transport-Security: "max-age=15552000;includeSubdomains"
     SSLEngine               on
     SSLCompression          off
-    SSLProtocol             -all +TLSv1.2 $TLS13
-    SSLCipherSuite          ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305:DHE-RSA-AES128-GCM-SHA256:DHE-RSA-AES256-GCM-SHA384
+    SSLProtocol             -all +TLSv1.3
     SSLHonorCipherOrder     off
     SSLSessionTickets       off
     ServerSignature         off
@@ -228,7 +221,6 @@ then
     # SSLCertificateChainFile $CERTFILES/$TLSDOMAIN/chain.pem
     SSLCertificateFile $CERTFILES/$TLSDOMAIN/fullchain.pem
     SSLCertificateKeyFile $CERTFILES/$TLSDOMAIN/privkey.pem
-    SSLOpenSSLConfCmd DHParameters $DHPARAMS_TLS
 </VirtualHost>
 
 ### EXTRAS ###
@@ -253,14 +245,6 @@ then
     # Renew with DNS by default
     if certbot certonly --manual --text --key-type ecdsa --renew-by-default --server https://acme-v02.api.letsencrypt.org/directory --no-eff-email --agree-tos --preferred-challenges dns --manual-auth-hook "$SCRIPTS"/deSEC/hook.sh --manual-cleanup-hook "$SCRIPTS"/deSEC/hook.sh -d "$DEDYNDOMAIN"
     then
-        # Generate DHparams cipher
-        if [ -f "$DHPARAMS_TLS" ]
-        then
-            rm -f "$DHPARAMS_TLS"
-            openssl dhparam -out "$DHPARAMS_TLS" 2048
-        else
-            openssl dhparam -out "$DHPARAMS_TLS" 2048
-        fi
         # Choose which port for public access
         msg_box "You will now be able to choose which port you want to put your Nextcloud on for public access.\n
 The default port is 443 for HTTPS and if you don't change port, that's the port we will use.\n
@@ -316,14 +300,6 @@ else
     then
         if [ -d "$CERTFILES" ]
         then
-            # Generate DHparams cipher
-            if [ -f "$DHPARAMS_TLS" ]
-            then
-                rm -f "$DHPARAMS_TLS"
-                openssl dhparam -out "$DHPARAMS_TLS" 2048
-            else
-                openssl dhparam -out "$DHPARAMS_TLS" 2048
-            fi
             # Activate new config
             check_command bash "$SCRIPTS/test-new-config.sh" "$TLSDOMAIN.conf"
             msg_box "Please remember to keep port 80 (and 443) open so that Let's Encrypt can do

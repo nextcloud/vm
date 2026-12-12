@@ -431,12 +431,6 @@ mkdir -p /var/www/html/error
 echo "Hi there! :) If you see this page, the Apache2 proxy for $SCRIPT_NAME is up and running." > /var/www/html/error/404_proxy.html
 chown -R www-data:www-data /var/www/html/error
 
-# Only add TLS 1.3 on supported Ubuntu releases
-if version "$SUPPORTED_VERSION_MIN" "$DISTRO" "$SUPPORTED_VERSION_MAX"
-then
-    TLS13="+TLSv1.3"
-fi
-
 if [ -f "$HTTPS_CONF" ]
 then
     a2dissite "$SUBDOMAIN.conf"
@@ -451,13 +445,11 @@ then
     SSLCertificateChainFile $CERTFILES/$SUBDOMAIN/chain.pem
     SSLCertificateFile $CERTFILES/$SUBDOMAIN/cert.pem
     SSLCertificateKeyFile $CERTFILES/$SUBDOMAIN/privkey.pem
-    SSLOpenSSLConfCmd DHParameters $DHPARAMS_SUB
 
-    # Intermediate configuration
+    # Modern configuration
     SSLEngine               on
     SSLCompression          off
-    SSLProtocol             -all +TLSv1.2 $TLS13
-    SSLCipherSuite          ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305:DHE-RSA-AES128-GCM-SHA256:DHE-RSA-AES256-GCM-SHA384 
+    SSLProtocol             -all +TLSv1.3
     SSLHonorCipherOrder     off
     SSLSessionTickets       off
     ServerSignature         off
@@ -512,11 +504,6 @@ install_certbot
 # Generate certs and  auto-configure  if successful
 if generate_cert  "$SUBDOMAIN"
 then
-    # Generate DHparams cipher
-    if [ ! -f "$DHPARAMS_SUB" ]
-    then
-        openssl dhparam -out "$DHPARAMS_SUB" 2048
-    fi
     print_text_in_color "$IGreen" "Certs are generated!"
     a2ensite "$SUBDOMAIN.conf"
     restart_webserver

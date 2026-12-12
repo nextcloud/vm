@@ -307,12 +307,6 @@ a2enmod ssl
 a2enmod proxy
 a2enmod proxy_http
 
-# Only add TLS 1.3 on supported Ubuntu releases
-if version "$SUPPORTED_VERSION_MIN" "$DISTRO" "$SUPPORTED_VERSION_MAX"
-then
-    TLS13="+TLSv1.3"
-fi
-
 # Create the vhost that proxies the Pi-hole web interface via https. The cert is
 # self-signed since the admin interface is only reachable in the local network.
 cat << PIHOLE_CONF > "$SITES_AVAILABLE/pihole.conf"
@@ -320,11 +314,10 @@ Listen $PIHOLE_PROXY_PORT
 <VirtualHost *:$PIHOLE_PROXY_PORT>
     Header add Strict-Transport-Security: "max-age=15768000;includeSubdomains"
 
-    # Intermediate configuration
+    # Modern configuration
     SSLEngine               on
     SSLCompression          off
-    SSLProtocol             -all +TLSv1.2 $TLS13
-    SSLCipherSuite          ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305:DHE-RSA-AES128-GCM-SHA256:DHE-RSA-AES256-GCM-SHA384
+    SSLProtocol             -all +TLSv1.3
     SSLHonorCipherOrder     off
     SSLSessionTickets       off
     ServerSignature         off
