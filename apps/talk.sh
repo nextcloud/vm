@@ -39,6 +39,12 @@ else
     if [ -f "$SIGNALING_SERVER_CONF" ]
     then
         SUBDOMAIN=$(input_box_flow "Please enter the subdomain you were using for Talk Signaling, e.g: talk.yourdomain.com. This will be removed.")
+        if [ -f "$SITES_AVAILABLE/$SUBDOMAIN.conf" ]
+        then
+            a2dissite "$SUBDOMAIN.conf"
+            restart_webserver
+            rm -f "$SITES_AVAILABLE/$SUBDOMAIN.conf"
+        fi
         if [ -f "$CERTFILES/$SUBDOMAIN/cert.pem" ]
         then
             yes no | certbot revoke --cert-path "$CERTFILES/$SUBDOMAIN/cert.pem"
