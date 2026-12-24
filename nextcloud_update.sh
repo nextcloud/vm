@@ -230,6 +230,32 @@ rm -f "$SCRIPTS"/php-upgrade.sh
 rm -f "$SCRIPTS"/db-migration.sh
 rm -f "$SCRIPTS"/migrate-between-psql-versions.sh
 
+# Remove the Realtek driver we built for the PN51: it can't be built on Ubuntu 24.04, and the kernel has its own
+# https://github.com/nextcloud/vm/issues/2920
+if asuspn51
+then
+    for version in 9.005.06 9.006.04 9.007.01 9.008.00 9.009.00 9.009.01 9.010.01 9.011.00
+    do
+        # Only remove it if dkms.conf is exactly what we wrote
+        if cmp -s /usr/src/r8125-"$version"/dkms.conf - <<DKMSCONFIG
+PACKAGE_NAME="r8125"
+PACKAGE_VERSION="$version"
+BUILT_MODULE_NAME[0]="\$PACKAGE_NAME"
+DEST_MODULE_LOCATION[0]="/updates/dkms"
+AUTOINSTALL="YES"
+REMAKE_INITRD="YES"
+CLEAN="rm src/@PKGNAME@.ko src/*.o || true"
+DKMSCONFIG
+        then
+            if [ -d /var/lib/dkms/r8125/"$version" ]
+            then
+                dkms remove r8125/"$version" --all
+            fi
+            rm -rf /usr/src/r8125-"$version"
+        fi
+    done
+fi
+
 # Fix bug in nextcloud.sh
 CURRUSR="$(getent group sudo | cut -d: -f4 | cut -d, -f1)"
 if [ -f "$SCRIPTS/techandme.sh" ]
@@ -413,18 +439,6 @@ then
         a2dismod mpm_prefork
         a2enmod mpm_event
         restart_webserver
-    fi
-fi
-
-# Fix Realtek on PN51
-if asuspn51
-then
-    if ! version "$LATEST_VERSION" "$DISTRO" "$SUPPORTED_VERSION_MAX"
-    then
-        # Upgrade Realtek drivers
-        print_text_in_color "$ICyan" "Upgrading Realtek firmware..."
-        curl_to_dir https://raw.githubusercontent.com/nextcloud/vm/main/network/asusnuc pn51.sh "$SCRIPTS"
-        bash "$SCRIPTS"/pn51.sh
     fi
 fi
 
