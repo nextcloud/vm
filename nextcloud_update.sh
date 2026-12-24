@@ -1260,10 +1260,9 @@ if [ -d "$BACKUP" ]
 then
     install_if_not rsync
     mkdir -p "$BACKUP"-OLD/"$(date +%Y-%m-%d-%H%M%S)"
-    rsync -Aaxz "$BACKUP"/* "$BACKUP"-OLD/"$(date +%Y-%m-%d-%H%M%S)"
+    rsync -Aaxz --remove-source-files "$BACKUP"/* "$BACKUP"-OLD/"$(date +%Y-%m-%d-%H%M%S)"
     rm -rf "$BACKUP"-OLD/"$(date --date='1 year ago' +%Y)"*
-    rm -rf "$BACKUP"
-    mkdir -p "$BACKUP"
+    find "$BACKUP"/ -mindepth 1 -type d -empty -delete
 fi
 
 # Save the list of enabled apps before upgrade (to re-enable them after upgrade)
@@ -1285,16 +1284,23 @@ fi
 # Backup data
 for folders in config apps
 do
-    if [[ "$(rsync -Aaxz "$NCPATH"/$folders "$BACKUP")" -eq 0 ]]
+    # Keep old files that couldn't be moved, the comparison fails if they differ
+    rsync -Aaxz --ignore-existing "$NCPATH"/$folders "$BACKUP"
+    if diff -rq --no-dereference "$NCPATH"/$folders "$BACKUP"/$folders
     then
         BACKUP_OK=1
     else
         unset BACKUP_OK
+        break
     fi
 done
 
 if [ -z "$BACKUP_OK" ]
 then
+    systemctl start apache2.service
+    notify_admin_gui \
+    "Nextcloud update failed!" \
+    "The backup to $BACKUP failed, so Nextcloud was not updated. Please check if the disk is full."
     msg_box "Backup was not OK. Please check $BACKUP and see if the folders are backed up properly"
     exit 1
 else
