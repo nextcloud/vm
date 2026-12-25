@@ -1042,136 +1042,18 @@ then
 fi
 
 # Check if PHP version is compatible with $NCVERSION
-PHP_VER=71
-NC_VER=16
-if [ "${NCVERSION%%.*}" -ge "$NC_VER" ]
-then
-    if [ "$(php -v | head -n 1 | cut -d " " -f 2 | cut -c 1,3)" -lt "$PHP_VER" ]
+# https://github.com/nextcloud/server/issues/29258
+# Nextcloud version:lowest PHP version
+for requirement in 16:71 20:72 21:73 24:74 26:80 31:81 32:81 33:82 36:83
+do
+    if [ "${NCVERSION%%.*}" -ge "${requirement%:*}" ] && [ "$(php -v | head -n 1 | cut -d " " -f 2 | cut -c 1,3)" -lt "${requirement#*:}" ]
     then
         msg_box "Your PHP version isn't compatible with the new version of Nextcloud. Please upgrade your PHP stack and try again.
 
 If you need support, please visit https://shop.hanssonit.se/product/upgrade-php-version-including-dependencies/"
         exit
     fi
-fi
-
-# Check if PHP version is compatible with $NCVERSION
-PHP_VER=72
-NC_VER=20
-if [ "${NCVERSION%%.*}" -ge "$NC_VER" ]
-then
-    if [ "$(php -v | head -n 1 | cut -d " " -f 2 | cut -c 1,3)" -lt "$PHP_VER" ]
-    then
-        msg_box "Your PHP version isn't compatible with the new version of Nextcloud. Please upgrade your PHP stack and try again.
-
-If you need support, please visit https://shop.hanssonit.se/product/upgrade-php-version-including-dependencies/"
-        exit
-    fi
-fi
-
-# Check if PHP version is compatible with $NCVERSION
-PHP_VER=73
-NC_VER=21
-if [ "${NCVERSION%%.*}" -ge "$NC_VER" ]
-then
-    if [ "$(php -v | head -n 1 | cut -d " " -f 2 | cut -c 1,3)" -lt "$PHP_VER" ]
-    then
-msg_box "Your PHP version isn't compatible with the new version of Nextcloud. Please upgrade your PHP stack and try again.
-
-If you need support, please visit https://shop.hanssonit.se/product/upgrade-php-version-including-dependencies/"
-        exit
-    fi
-fi
-
-# Check if PHP version is compatible with $NCVERSION
-# https://github.com/nextcloud/server/issues/29258
-PHP_VER=74
-NC_VER=24
-if [ "${NCVERSION%%.*}" -ge "$NC_VER" ]
-then
-    if [ "$(php -v | head -n 1 | cut -d " " -f 2 | cut -c 1,3)" -lt "$PHP_VER" ]
-    then
-msg_box "Your PHP version isn't compatible with the new version of Nextcloud. Please upgrade your PHP stack and try again.
-
-If you need support, please visit https://shop.hanssonit.se/product/upgrade-php-version-including-dependencies/"
-        exit
-    fi
-fi
-
-# Check if PHP version is compatible with $NCVERSION
-# https://github.com/nextcloud/server/issues/29258
-PHP_VER=80
-NC_VER=26
-if [ "${NCVERSION%%.*}" -ge "$NC_VER" ]
-then
-    if [ "$(php -v | head -n 1 | cut -d " " -f 2 | cut -c 1,3)" -lt "$PHP_VER" ]
-    then
-msg_box "Your PHP version isn't compatible with the new version of Nextcloud. Please upgrade your PHP stack and try again.
-
-If you need support, please visit https://shop.hanssonit.se/product/upgrade-php-version-including-dependencies/"
-        exit
-    fi
-fi
-
-# Check if PHP version is compatible with $NCVERSION
-# https://github.com/nextcloud/server/issues/29258
-PHP_VER=81
-NC_VER=31
-if [ "${NCVERSION%%.*}" -ge "$NC_VER" ]
-then
-    if [ "$(php -v | head -n 1 | cut -d " " -f 2 | cut -c 1,3)" -lt "$PHP_VER" ]
-    then
-msg_box "Your PHP version isn't compatible with the new version of Nextcloud. Please upgrade your PHP stack and try again.
-
-If you need support, please visit https://shop.hanssonit.se/product/upgrade-php-version-including-dependencies/"
-        exit
-    fi
-fi
-
-# Check if PHP version is compatible with $NCVERSION
-# https://github.com/nextcloud/server/issues/29258
-PHP_VER=81
-NC_VER=32
-if [ "${NCVERSION%%.*}" -ge "$NC_VER" ]
-then
-    if [ "$(php -v | head -n 1 | cut -d " " -f 2 | cut -c 1,3)" -lt "$PHP_VER" ]
-    then
-msg_box "Your PHP version isn't compatible with the new version of Nextcloud. Please upgrade your PHP stack and try again.
-
-If you need support, please visit https://shop.hanssonit.se/product/upgrade-php-version-including-dependencies/"
-        exit
-    fi
-fi
-
-# Check if PHP version is compatible with $NCVERSION
-# https://github.com/nextcloud/server/issues/29258
-PHP_VER=82
-NC_VER=33
-if [ "${NCVERSION%%.*}" -ge "$NC_VER" ]
-then
-    if [ "$(php -v | head -n 1 | cut -d " " -f 2 | cut -c 1,3)" -lt "$PHP_VER" ]
-    then
-msg_box "Your PHP version isn't compatible with the new version of Nextcloud. Please upgrade your PHP stack and try again.
-
-If you need support, please visit https://shop.hanssonit.se/product/upgrade-php-version-including-dependencies/"
-        exit
-    fi
-fi
-
-# Check if PHP version is compatible with $NCVERSION
-# https://github.com/nextcloud/server/issues/29258
-PHP_VER=83
-NC_VER=36
-if [ "${NCVERSION%%.*}" -ge "$NC_VER" ]
-then
-    if [ "$(php -v | head -n 1 | cut -d " " -f 2 | cut -c 1,3)" -lt "$PHP_VER" ]
-    then
-msg_box "Your PHP version isn't compatible with the new version of Nextcloud. Please upgrade your PHP stack and try again.
-
-If you need support, please visit https://shop.hanssonit.se/product/upgrade-php-version-including-dependencies/"
-        exit
-    fi
-fi
+done
 
 # Upgrade Nextcloud
 if ! site_200 "$NCREPO"
@@ -1260,10 +1142,9 @@ if [ -d "$BACKUP" ]
 then
     install_if_not rsync
     mkdir -p "$BACKUP"-OLD/"$(date +%Y-%m-%d-%H%M%S)"
-    rsync -Aaxz "$BACKUP"/* "$BACKUP"-OLD/"$(date +%Y-%m-%d-%H%M%S)"
+    rsync -Aaxz --remove-source-files "$BACKUP"/* "$BACKUP"-OLD/"$(date +%Y-%m-%d-%H%M%S)"
     rm -rf "$BACKUP"-OLD/"$(date --date='1 year ago' +%Y)"*
-    rm -rf "$BACKUP"
-    mkdir -p "$BACKUP"
+    find "$BACKUP"/ -mindepth 1 -type d -empty -delete
 fi
 
 # Save the list of enabled apps before upgrade (to re-enable them after upgrade)
@@ -1285,16 +1166,23 @@ fi
 # Backup data
 for folders in config apps
 do
-    if [[ "$(rsync -Aaxz "$NCPATH"/$folders "$BACKUP")" -eq 0 ]]
+    # Keep old files that couldn't be moved, the comparison fails if they differ
+    rsync -Aaxz --ignore-existing "$NCPATH"/$folders "$BACKUP"
+    if diff -rq --no-dereference "$NCPATH"/$folders "$BACKUP"/$folders
     then
         BACKUP_OK=1
     else
         unset BACKUP_OK
+        break
     fi
 done
 
 if [ -z "$BACKUP_OK" ]
 then
+    systemctl start apache2.service
+    notify_admin_gui \
+    "Nextcloud update failed!" \
+    "The backup to $BACKUP failed, so Nextcloud was not updated. Please check if the disk is full."
     msg_box "Backup was not OK. Please check $BACKUP and see if the folders are backed up properly"
     exit 1
 else

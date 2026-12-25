@@ -67,7 +67,6 @@ ENVASIVE
 fi
 
 # Protect against Slowloris
-#install_if_not libapache2-mod-qos
 a2enmod reqtimeout # http://httpd.apache.org/docs/2.4/mod/mod_reqtimeout.html
 
 # Download the spamhaus script
