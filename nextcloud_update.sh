@@ -621,10 +621,12 @@ fi
 if [ -d "$ADMINNEODIR" ]
 then
     print_text_in_color "$ICyan" "Updating AdminNeo..."
-    rm -f "$ADMINNEODIR"/latest.php "$ADMINNEODIR"/adminneo-pgsql.php
-
-    if curl_to_dir "https://www.adminneo.org/files/${ADMINNEO_VERSION}/pgsql_en_default/" "adminneo-${ADMINNEO_VERSION}.php" "$ADMINNEODIR"
+    if ! ADMINNEO_VERSION=$(get_adminneo_version)
     then
+        print_text_in_color "$IRed" "Could not get the latest version of AdminNeo from GitHub, keeping the installed version"
+    elif curl_to_dir "https://www.adminneo.org/files/${ADMINNEO_VERSION}/pgsql_en_default" "adminneo-${ADMINNEO_VERSION}.php" "$ADMINNEODIR"
+    then
+        rm -f "$ADMINNEODIR"/latest.php "$ADMINNEODIR"/adminneo-pgsql.php
         if [ -f "$ADMINNEODIR/adminneo-${ADMINNEO_VERSION}.php" ]
         then
             mv "$ADMINNEODIR/adminneo-${ADMINNEO_VERSION}.php" "$ADMINNEODIR/adminneo.php"
@@ -635,7 +637,7 @@ then
             print_text_in_color "$IRed" "AdminNeo download completed but expected files were not found."
         fi
     else
-        print_text_in_color "$IRed" "Failed to update AdminNeo from $ADMINNEO_DOWNLOAD_URL"
+        print_text_in_color "$IRed" "Failed to update AdminNeo to version ${ADMINNEO_VERSION}"
     fi
 fi
 
