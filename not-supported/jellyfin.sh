@@ -216,6 +216,7 @@ install_docker
 # and owns the mounted drives, which is needed to be able to read the media files
 if ! id plex &>/dev/null
 then
+    getent group 1006 >/dev/null || check_command addgroup --gid 1006 plex
     check_command adduser --no-create-home --quiet --disabled-login --uid 1005 --gid 1006 --force-badname --gecos "" "plex"
 fi
 
