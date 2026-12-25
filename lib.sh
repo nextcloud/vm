@@ -225,8 +225,6 @@ fulltextsearch_install() {
     if ! echo "$FULLTEXTSEARCH_IMAGE_NAME_LATEST_TAG" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'
     then
         print_text_in_color "$IRed" "Failed to detect ElasticSearch version. Got: '$FULLTEXTSEARCH_IMAGE_NAME_LATEST_TAG'"
-        print_text_in_color "$ICyan" "Falling back to known stable version..."
-        FULLTEXTSEARCH_IMAGE_NAME_LATEST_TAG="8.16.1"
     fi    
     # Legacy, not used at all
     RORDIR=/opt/es/
