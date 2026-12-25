@@ -109,6 +109,7 @@ ROOT_PROFILE="/root/.bash_profile"
 # User for Bitwarden
 BITWARDEN_USER=bitwarden
 BITWARDEN_HOME=/home/"$BITWARDEN_USER"
+BITWARDEN_REPO="https://raw.githubusercontent.com/bitwarden/self-host/main"
 # Database
 SHUF=$(shuf -i 25-29 -n 1)
 PGDB_USER=nextcloud_db_user
@@ -653,6 +654,18 @@ then
 fi
 }
 
+# Write to a temporary folder first, so that the old file stays when the command fails
+# 1 = path that the file should end up in
+# 2 = command that writes the new file, it gets the path to write to as its last argument
+replace_file() {
+local tmp result
+tmp=$(mktemp -d -p "${1%/*}") || return 1
+"${@:2}" "$tmp"/new && mv -T "$tmp"/new "$1"
+result=$?
+rm -rf "$tmp"
+return "$result"
+}
+
 # A function to fetch a file with curl to a directory
 # Falls back to local backup if download fails
 # 1 = https://example.com
@@ -663,16 +676,15 @@ if [ ! -d "$3" ]
 then
     mkdir -p "$3"
 fi
-    rm -f "$3"/"$2"
     if [ -n "$download_script_function_in_use" ]
     then
-        if ! curl -sfL --max-time 10 --connect-timeout 5 "$1"/"$2" -o "$3"/"$2"
+        if ! replace_file "$3"/"$2" curl -sfL --max-time 10 --connect-timeout 5 "$1"/"$2" -o
         then
             # Try Statically.io CDN if this is a GitHub URL
             if [[ "$1" == *"raw.githubusercontent.com"* ]]
             then
                 local cdn_url="${1/raw.githubusercontent.com/cdn.statically.io\/gh}"
-                if curl -sfL --max-time 10 --connect-timeout 5 "$cdn_url"/"$2" -o "$3"/"$2"
+                if replace_file "$3"/"$2" curl -sfL --max-time 10 --connect-timeout 5 "$cdn_url"/"$2" -o
                 then
                     print_text_in_color "$IGreen" "✓ Used Statically.io CDN"
                     return 0
@@ -691,7 +703,7 @@ fi
                 if [[ "$1" == *"raw.githubusercontent.com"* ]]
                 then
                     local cdn_url="${1/raw.githubusercontent.com/cdn.statically.io\/gh}"
-                    if curl -sfL --max-time 10 --connect-timeout 5 "$cdn_url"/"$2" -o "$3"/"$2"
+                    if replace_file "$3"/"$2" curl -sfL --max-time 10 --connect-timeout 5 "$cdn_url"/"$2" -o
                     then
                         print_text_in_color "$IGreen" "✓ Used Statically.io CDN"
                         break
@@ -711,7 +723,7 @@ fi
                     fi
                 fi
             fi
-            if ! curl -sfL --max-time 10 --connect-timeout 5 "$1"/"$2" -o "$3"/"$2"
+            if ! replace_file "$3"/"$2" curl -sfL --max-time 10 --connect-timeout 5 "$1"/"$2" -o
             then
                 msg_box "We just tried to fetch '$1/$2', but it seems like the server for the download isn't reachable, or that a temporary error occurred. We will now try again.
 Please report this issue to $ISSUES"
@@ -1536,40 +1548,41 @@ rm -f releases
 # Use it for functions like download_static_script
 download_script() {
     download_script_function_in_use=yes
-    rm -f "${SCRIPTS}/${2}.sh" "${SCRIPTS}/${2}.php" "${SCRIPTS}/${2}.py"
-    if ! { curl_to_dir "${!1}" "${2}.sh" "$SCRIPTS" || curl_to_dir "${!1}" "${2}.php" "$SCRIPTS" || curl_to_dir "${!1}" "${2}.py" "$SCRIPTS"; }
-    then
-        print_text_in_color "$IRed" "Downloading ${2} failed"
-        sleep 2
-        msg_box "Script failed to download. Please run: \
-'sudo curl -sLO ${!1}/${2}.sh|php|py' and try again.
+    local url="${!1}"
+    for SCRIPT_TYPE in sh php py
+    do
+        if curl_to_dir "$url" "${2}.$SCRIPT_TYPE" "$SCRIPTS"
+        then
+            return 0
+        fi
+    done
+    print_text_in_color "$IRed" "Downloading ${2} failed"
+    sleep 2
+    msg_box "The script ${2} could not be downloaded from $url. Please check your internet connection and try again.
 
 If it still fails, please report this issue to: $ISSUES."
-        exit 1
-    fi
+    exit 1
 }
 
 # call like: run_script folder_variable name_of_script
 # e.g. run_script MENU additional_apps
 # Use it for functions like run_script STATIC
 run_script() {
-    rm -f "${SCRIPTS}/${2}.sh" "${SCRIPTS}/${2}.php" "${SCRIPTS}/${2}.py"
     if download_script "${1}" "${2}"
     then
-        if [ -f "${SCRIPTS}/${2}".sh ]
-        then
-            bash "${SCRIPTS}/${2}.sh"
-            rm -f "${SCRIPTS}/${2}.sh"
-        elif [ -f "${SCRIPTS}/${2}".php ]
-        then
-            php "${SCRIPTS}/${2}.php"
-            rm -f "${SCRIPTS}/${2}.php"
-        elif [ -f "${SCRIPTS}/${2}".py ]
-        then
-            install_if_not python3
-            python3 "${SCRIPTS}/${2}.py"
-            rm -f "${SCRIPTS}/${2}.py"
-        fi
+        case "$SCRIPT_TYPE" in
+            sh)
+                bash "${SCRIPTS}/${2}.sh"
+            ;;
+            php)
+                php "${SCRIPTS}/${2}.php"
+            ;;
+            py)
+                install_if_not python3
+                python3 "${SCRIPTS}/${2}.py"
+            ;;
+        esac
+        rm -f "${SCRIPTS}/${2}.$SCRIPT_TYPE"
     else
         print_text_in_color "$IRed" "Running ${2} failed"
         sleep 2
@@ -2436,8 +2449,7 @@ try_local_backup() {
     if [ -f "$local_file" ]
     then
         print_text_in_color "$IYellow" "⚠ GitHub unavailable, using local backup: $file"
-        cp "$local_file" "$dest_dir/$file"
-        return 0
+        replace_file "$dest_dir/$file" cp "$local_file"
     else
         return 1
     fi

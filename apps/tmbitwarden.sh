@@ -26,15 +26,17 @@ msg_box "$SCRIPT_EXPLAINER"
 
 # Check if Bitwarden is already installed
 print_text_in_color "$ICyan" "Checking if Bitwarden is already installed..."
-if is_docker_running
-then
-    if docker ps -a --format '{{.Names}}' | grep -Eq "bitwarden";
+BWDATA=""
+for folder in /root/bwdata "$BITWARDEN_HOME"/bwdata
+do
+    if [ -d "$folder" ]
     then
-        if is_this_installed apache2
-        then
-            if [ -d /root/bwdata ] || [ -d "$BITWARDEN_HOME"/bwdata ]
-            then
-                msg_box "It seems like Bitwarden is already installed.
+        BWDATA="$BWDATA $folder"
+    fi
+done
+if [ -n "$BWDATA" ]
+then
+    msg_box "It seems like Bitwarden is already installed.
 You cannot install it again because you would lose all your data and passwords.
 
 If you are certain that you definitely want to delete Bitwarden and all
@@ -43,11 +45,8 @@ its data to be able to reinstall it, you can execute the following commands:
 systemctl stop bitwarden
 docker volume prune -f
 docker system prune -af
-rm -rf ${BITWARDEN_HOME:?}/bwdata"
-                exit 1
-            fi
-        fi
-    fi
+rm -rf$BWDATA"
+    exit 1
 fi
 
 msg_box "Bitwarden is a password manager that is separate from Nextcloud, \
@@ -154,7 +153,7 @@ check_command systemctl enable bitwarden
 # Install Bitwarden
 install_if_not curl
 check_command cd "$BITWARDEN_HOME"
-curl_to_dir "https://raw.githubusercontent.com/bitwarden/self-host/master" "bitwarden.sh" "$BITWARDEN_HOME"
+curl_to_dir "$BITWARDEN_REPO" "bitwarden.sh" "$BITWARDEN_HOME"
 chmod +x "$BITWARDEN_HOME"/bitwarden.sh
 chown -R "$BITWARDEN_USER":"$BITWARDEN_USER" "$BITWARDEN_HOME"
 check_command sudo -u "$BITWARDEN_USER" ./bitwarden.sh install
