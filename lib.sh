@@ -268,7 +268,7 @@ appapi_install() {
         DAEMON_LIST=""
     fi
     # Get list of all External Apps
-    EXAPPS_LIST=$(nextcloud_occ app_api:app:list 2>/dev/null | grep -E "^\s*-\s" | sed 's/^\s*-\s*//' || true)
+    EXAPPS_LIST=$(nextcloud_occ app_api:app:list 2>/dev/null | grep " (.*): " | cut -d ' ' -f1 || true)
     # AppAPI test application URLs
     TEST_APP_URLS=(
         "https://raw.githubusercontent.com/nextcloud/test-deploy/main/appinfo/info.xml"

@@ -59,21 +59,7 @@ else
     # Ask for removal or reinstallation
     reinstall_remove_menu "$SCRIPT_NAME"
 
-    # Unregister all daemons
-    if [ -n "$DAEMON_LIST" ]
-    then
-        print_text_in_color "$ICyan" "Unregistering all Deploy Daemons..."
-        while IFS= read -r daemon_name
-        do
-            if [ -n "$daemon_name" ]
-            then
-                print_text_in_color "$ICyan" "Unregistering daemon: $daemon_name"
-                nextcloud_occ_no_check app_api:daemon:unregister "$daemon_name" 2>/dev/null || true
-            fi
-        done <<< "$DAEMON_LIST"
-    fi
-
-    # Unregister all External Apps
+    # Unregister all External Apps, a daemon can only be unregistered without them
     if [ -n "$EXAPPS_LIST" ]
     then
         print_text_in_color "$ICyan" "Unregistering all External Apps..."
@@ -87,6 +73,20 @@ else
                 docker rm -f "nc_app_${exapp_id}" 2>/dev/null || true
             fi
         done <<< "$EXAPPS_LIST"
+    fi
+
+    # Unregister all daemons
+    if [ -n "$DAEMON_LIST" ]
+    then
+        print_text_in_color "$ICyan" "Unregistering all Deploy Daemons..."
+        while IFS= read -r daemon_name
+        do
+            if [ -n "$daemon_name" ]
+            then
+                print_text_in_color "$ICyan" "Unregistering daemon: $daemon_name"
+                nextcloud_occ_no_check app_api:daemon:unregister "$daemon_name" 2>/dev/null || true
+            fi
+        done <<< "$DAEMON_LIST"
     fi
 
     # Remove HaRP and ExApp containers
