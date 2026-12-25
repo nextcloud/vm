@@ -977,7 +977,7 @@ case "$choice" in
         install_if_not php"$PHPVER"-sqlite3
     ;;&
     *"Suspicious Login detection"*)
-        install_and_enable_app suspicios_login
+        install_and_enable_app suspicious_login
     ;;&
     *"Group-Folders"*)
         install_and_enable_app groupfolders
