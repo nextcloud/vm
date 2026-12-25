@@ -184,22 +184,10 @@ ADMINNEO_CONF_PLUGIN="$ADMINNEODIR/extra_plugins.php"
 LEGACY_ADMINER_CONF="$SITES_AVAILABLE/adminer.conf"
 LEGACY_ADMINER_CONF_ENABLED="/etc/apache2/sites-enabled/adminer.conf"
 LEGACY_ADMINERDIR=/usr/share/adminer
-# Get latest AdminNeo version dynamically from GitHub releases
+# Get the latest AdminNeo version from GitHub, fails without an answer
 get_adminneo_version() {
-    local version
-    version=$(curl -s -m 30 "https://api.github.com/repos/adminneo-org/adminneo/releases/latest" | grep -oP '"tag_name":\s*"v\K[^"]+')
-    
-    # Validate version format (X.X.X)
-    if echo "$version" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'
-    then
-        echo "$version"
-    else
-        # Fallback to known stable version
-        echo "5.1.1"
-    fi
+    curl -s -m 30 "https://api.github.com/repos/adminneo-org/adminneo/releases/latest" | grep -oP '"tag_name":\s*"v\K[0-9]+\.[0-9]+\.[0-9]+(?=")'
 }
-ADMINNEO_VERSION=$(get_adminneo_version)
-ADMINNEO_DOWNLOAD_URL="https://www.adminneo.org/files/${ADMINNEO_VERSION}/pgsql_en_default/adminneo-${ADMINNEO_VERSION}.php"
 # Redis
 REDIS_CONF=/etc/redis/redis.conf
 REDIS_SOCK=/var/run/redis/redis-server.sock

@@ -27,6 +27,17 @@ then
 else
     # Ask for removal or reinstallation
     reinstall_remove_menu "$SCRIPT_NAME"
+fi
+
+# Check if the version is available before anything is removed
+if [ "$REINSTALL_REMOVE" != "Uninstall" ] && ! ADMINNEO_VERSION=$(get_adminneo_version)
+then
+    msg_box "Could not get the latest version of AdminNeo from GitHub, please try again in an hour."
+    exit 1
+fi
+
+if [ -n "$REINSTALL_REMOVE" ]
+then
     # Removal
     check_external_ip # Check that the script can see the external IP (apache fails otherwise)
     a2dissite adminneo.conf
@@ -65,15 +76,16 @@ a2enmod ssl
 
 # The legacy Evo project has been archived, switching to AdminNeo (www.adminneo.org)
 # See: https://github.com/adminneo-org/adminneo
+ADMINNEO_URL="https://www.adminneo.org/files/${ADMINNEO_VERSION}/pgsql_en_default"
 print_text_in_color "$ICyan" "Downloading AdminNeo version ${ADMINNEO_VERSION}..."
-if ! curl_to_dir "https://www.adminneo.org/files/${ADMINNEO_VERSION}/pgsql_en_default/" "adminneo-${ADMINNEO_VERSION}.php" "$ADMINNEODIR"
+if ! curl_to_dir "$ADMINNEO_URL" "adminneo-${ADMINNEO_VERSION}.php" "$ADMINNEODIR"
 then
     msg_box "Failed to download AdminNeo. The download URL may have changed.
     
 Please report this issue to: $ISSUES
 
 Attempted to download from:
-$ADMINNEO_DOWNLOAD_URL"
+$ADMINNEO_URL/adminneo-${ADMINNEO_VERSION}.php"
     exit 1
 fi
 
