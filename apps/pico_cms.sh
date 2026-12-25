@@ -71,7 +71,7 @@ E.g. 'sites.yourdomain.com' or 'blog.yourdomain.com'")
         if [ -f "$SITES_AVAILABLE/$SUBDOMAIN.conf" ]
         then
             a2dissite "$SUBDOMAIN".conf
-            restart_webserver
+            check_command restart_webserver
             rm -f "$SITES_AVAILABLE/$SUBDOMAIN.conf"
         fi
         # Remove trusted domain
@@ -293,7 +293,7 @@ if generate_cert "$SUBDOMAIN"
 then
     print_text_in_color "$IGreen" "Certs are generated!"
     a2ensite "$SUBDOMAIN.conf"
-    restart_webserver
+    check_command restart_webserver
 else
     exit 1
 fi

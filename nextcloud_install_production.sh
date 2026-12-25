@@ -474,7 +474,7 @@ cat << HTTP2_ENABLE > "$HTTP2_CONF"
 HTTP2_ENABLE
 print_text_in_color "$IGreen" "$HTTP2_CONF was successfully created"
 a2enmod http2
-restart_webserver
+check_command restart_webserver
 
 # Set up a php-fpm pool with a unixsocket
 cat << POOL_CONF > "$PHP_POOL_DIR"/nextcloud.conf
@@ -506,7 +506,7 @@ POOL_CONF
 mv "$PHP_POOL_DIR"/www.conf "$PHP_POOL_DIR"/www.conf.backup
 
 # Enable the new php-fpm config
-restart_webserver
+check_command restart_webserver
 
 # Calculate the values of PHP-FPM based on the amount of RAM available (it's done in the startup script as well)
 calculate_php_fpm
@@ -629,7 +629,7 @@ phpenmod -v "$PHPVER" igbinary
 echo "# igbinary for PHP"
 echo "session.serialize_handler=igbinary"
 } >> "$PHP_INI"
-restart_webserver
+check_command restart_webserver
 
 # Prepare cron.php to be run every 5 minutes
 crontab -u www-data -l | { cat; echo "*/5  *  *  *  * php -f $NCPATH/cron.php > /dev/null 2>&1"; } | crontab -u www-data -
@@ -933,7 +933,7 @@ fi
 a2ensite "$TLS_CONF"
 a2ensite "$HTTP_CONF"
 a2dissite default-ssl
-restart_webserver
+check_command restart_webserver
 
 if [ -n "$PROVISIONING" ]
 then

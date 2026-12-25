@@ -54,7 +54,7 @@ e.g: jellyfin.yourdomain.com. Its certificate and Apache2 configuration will be 
     then
         a2dissite "$OLD_SUBDOMAIN.conf" &>/dev/null
         rm -f "$SITES_AVAILABLE/$OLD_SUBDOMAIN.conf"
-        restart_webserver
+        check_command restart_webserver
     fi
     # Delete firewall entries
     for port in 8096/tcp 8920/tcp 1900/udp 7359/udp
@@ -485,7 +485,7 @@ if generate_cert "$SUBDOMAIN"
 then
     print_text_in_color "$IGreen" "Certs are generated!"
     a2ensite "$SUBDOMAIN.conf"
-    restart_webserver
+    check_command restart_webserver
 else
     # Remove the container and the vhost to be able to start over again
     docker rm -f jellyfin &>/dev/null

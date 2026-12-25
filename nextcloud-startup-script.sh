@@ -450,7 +450,7 @@ fi
 
 # Fixes https://github.com/nextcloud/vm/issues/58
 a2dismod status
-restart_webserver
+check_command restart_webserver
 
 if home_sme_server
 then
@@ -465,7 +465,7 @@ then
         check_command sed -i "s|pm.start_servers.*|pm.start_servers = 100|g" "$PHP_POOL_DIR"/nextcloud.conf
         check_command sed -i "s|pm.min_spare_servers.*|pm.min_spare_servers = 20|g" "$PHP_POOL_DIR"/nextcloud.conf
         check_command sed -i "s|pm.max_spare_servers.*|pm.max_spare_servers = 480|g" "$PHP_POOL_DIR"/nextcloud.conf
-        restart_webserver
+        check_command restart_webserver
     # 16 GB RAM
     elif [[ 14 -lt "${mem_available_gb}" ]]
     then
@@ -474,7 +474,7 @@ then
         check_command sed -i "s|pm.start_servers.*|pm.start_servers = 50|g" "$PHP_POOL_DIR"/nextcloud.conf
         check_command sed -i "s|pm.min_spare_servers.*|pm.min_spare_servers = 20|g" "$PHP_POOL_DIR"/nextcloud.conf
         check_command sed -i "s|pm.max_spare_servers.*|pm.max_spare_servers = 280|g" "$PHP_POOL_DIR"/nextcloud.conf
-        restart_webserver
+        check_command restart_webserver
     fi
 else
     # Calculate the values of PHP-FPM based on the amount of RAM available (minimum 2 GB or 8 children)

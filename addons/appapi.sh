@@ -129,7 +129,7 @@ else
         gpasswd -d www-data docker
         
         # Restart Apache to apply group changes
-        restart_webserver
+        check_command restart_webserver
     fi
 
     print_text_in_color "$ICyan" "Disabling AppAPI app..."
@@ -171,7 +171,7 @@ Adding www-data to the docker group to grant access..."
 
     # Restart apache to apply group changes
     print_text_in_color "$ICyan" "Restarting Apache to apply group membership..."
-    restart_webserver
+    check_command restart_webserver
 
     # Test again
     if ! sudo -u www-data docker ps &>/dev/null
@@ -365,7 +365,7 @@ Press OK to continue with daemon registration."
             msg_box "Failed to restart Apache. Disabling configuration..."
             a2disconf exapps-harp &>/dev/null
             rm -f "$EXAPPS_CONF"
-            restart_webserver
+            check_command restart_webserver
             docker rm -f "$HARP_CONTAINER_NAME"
             exit 1
         fi

@@ -826,7 +826,7 @@ then
     print_text_in_color "$ICyan" "All PHP-INI values were set back to default values as the value for pm.max_children ($PHP_FPM_MAX_CHILDREN) was lower than the sum of all the current values ($CURRENT_SUM)"
     print_text_in_color "$ICyan" "Please run this again to set optimal values"
 fi
-restart_webserver
+check_command restart_webserver
 }
 
 # Compatibility with older VMs
@@ -961,7 +961,7 @@ restart_webserver() {
 # https://github.com/nextcloud/vm/issues/2358
 sleep 2
 print_text_in_color "$ICyan" "Restarting Apache2 and PHP-FPM..."
-check_command systemctl restart apache2.service
+systemctl restart apache2.service || return 1
 check_php
 if is_this_installed php"$PHPVER"-fpm
 then
@@ -1087,7 +1087,7 @@ ${NONO_PORTS[*]}"
                     if ! grep -q "Listen $DEDYNPORT" /etc/apache2/ports.conf
                     then
                         echo "Listen $DEDYNPORT" >> /etc/apache2/ports.conf
-                        restart_webserver
+                        check_command restart_webserver
                     fi
                     break
                 fi
@@ -1125,7 +1125,7 @@ then
 fi
 
 # Restart webserver services
-restart_webserver
+check_command restart_webserver
 }
 
 # Check if port is open # check_open_port 443 domain.example.com
@@ -1747,7 +1747,7 @@ remove_collabora_docker() {
     if [ -f "$SITES_AVAILABLE/$SUBDOMAIN.conf" ]
     then
         a2dissite "$SUBDOMAIN".conf
-        restart_webserver
+        check_command restart_webserver
         rm -f "$SITES_AVAILABLE/$SUBDOMAIN.conf"
     fi
     # Disable RichDocuments (Collabora App) if activated
@@ -1780,7 +1780,7 @@ remove_eurooffice_docker() {
     if [ -f "$SITES_AVAILABLE/$SUBDOMAIN.conf" ]
     then
         a2dissite "$SUBDOMAIN".conf
-        restart_webserver
+        check_command restart_webserver
         rm -f "$SITES_AVAILABLE/$SUBDOMAIN.conf"
     fi
     # Disable eurooffice if activated
