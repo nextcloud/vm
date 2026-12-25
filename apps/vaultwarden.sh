@@ -147,7 +147,7 @@ then
     RequestHeader set X-Forwarded-Proto "https"
     RewriteEngine On
     RewriteCond %{HTTP:Upgrade} =websocket [NC]
-    RewriteRule /notifications/hub(.*) ws://127.0.0.1:3012/$1 [P,L]
+    RewriteRule ^/notifications/hub(.*) ws://127.0.0.1:1024/notifications/hub\$1 [P,L]
     # basic proxy settings
     ProxyRequests off
     ProxyPassMatch (.*)(\/websocket)$ "ws://127.0.0.1:1024/$1$2"
@@ -219,8 +219,6 @@ docker run -d --name vaultwarden \
   -e SIGNUPS_ALLOWED=false \
   -p 127.0.0.1:1024:1024 \
   -e ROCKET_PORT=1024 \
-  -e WEBSOCKET_ENABLED=true \
-  -p 127.0.0.1:3012:3012 \
   -e LOG_FILE=/data/vaultwarden.log \
   -e LOG_LEVEL=warn \
   -v /home/vaultwarden/:/data/ \

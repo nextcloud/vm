@@ -674,6 +674,10 @@ then
     fi
 fi
 
+# Vaultwarden 1.31.0 stopped listening on port 3012, live sync is on the main port now
+OLD_RULE="^    RewriteRule /notifications/hub(\.\*) ws://127\.0\.0\.1:3012/ \[P,L\]$"
+grep -lZ "$OLD_RULE" "$SITES_AVAILABLE"/*.conf | xargs -0r sed -i "s|$OLD_RULE|    RewriteRule ^/notifications/hub(.*) ws://127.0.0.1:1024/notifications/hub\$1 [P,L]|"
+
 # Make sure services are restarted, Apache loads a new GeoBlock database here
 restart_webserver
 
