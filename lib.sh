@@ -519,6 +519,8 @@ download_geoip_mmdb() {
             docker rm -f maxmind
             rm -f /tmp/dockerenv
             print_text_in_color "$IRed" "Rate limit for Maxmind GeoIP database reached! Can't continue from here, please report this to $ISSUES"
+            unset x8v8GyVQg2UejdPh
+            return 1
         fi
     else
         # Apache has the old file mapped into memory, so it has to be replaced and not overwritten
