@@ -738,7 +738,7 @@ Please report this issue to $ISSUES"
 }
 
 start_if_stopped() {
-if ! pgrep "$1"
+if ! systemctl is-active --quiet "$1".service
 then
     print_text_in_color "$ICyan" "Starting $1..."
     systemctl start "$1".service

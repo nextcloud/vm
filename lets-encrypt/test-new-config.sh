@@ -50,16 +50,12 @@ then
 else
     echo "Let's Encrypt SUCCESS!--$(date +%Y-%m-%d_%H:%M)" >> /var/log/letsencrypt/cronjob.log
 fi
-# Check if service is running
-if ! pgrep apache2 > /dev/null
+# Start Apache if it isn't running
+if ! systemctl start apache2.service
 then
-    systemctl start apache2.service
-    if ! pgrep apache2 > /dev/null
-    then
-        # shellcheck source=lib.sh
-        source /var/scripts/fetch_lib.sh
-        notify_admin_gui "Could not start Apache!" "Please report this to $ISSUES!"
-    fi
+    # shellcheck source=lib.sh
+    source /var/scripts/fetch_lib.sh
+    notify_admin_gui "Could not start Apache!" "Please report this to $ISSUES!"
 fi
 CRONTAB
 # Make letsencryptrenew.sh executable

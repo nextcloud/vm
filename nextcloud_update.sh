@@ -1073,6 +1073,40 @@ then
     check_command lvrename /dev/ubuntu-vg/NcVM-snapshot /dev/ubuntu-vg/NcVM-snapshot-pending
 fi
 
+# The new version is completed in this folder, next to the old one
+NEW_NEXTCLOUD=$(mktemp -d -p "$HTML") || exit 1
+check_command mkdir "$NEW_NEXTCLOUD"/nextcloud
+
+# The site is down until "Start Apache2" below, so bring it back when the update stops before that
+# shellcheck disable=2329
+update_stopped() {
+    local message
+    if [ ! -d "$NEW_NEXTCLOUD"/nextcloud ]
+    then
+        # The database may be upgraded already, so the old version can't run any more
+        message="Nextcloud $NCVERSION is in place, but the update stopped before it was done."
+        sudo -u www-data php "$NCPATH"/occ maintenance:mode --on && message+=" Maintenance mode is on."
+        message+=" Please copy the apps that are missing in $NCPATH/apps from $BACKUP/apps, \
+then run 'sudo -u www-data php $NCPATH/occ maintenance:mode --off' and 'sudo -u www-data php $NCPATH/occ upgrade'. \
+Your backups are in $BACKUP, or were moved to $BACKUP-OLD."
+    else
+        message="Nextcloud was not updated, you still have version $CURRENTVERSION. \
+Please check if the disk is full, and run the update by hand to see what went wrong."
+    fi
+    # Stopped between the two moves below, so put the old version back
+    if [ -d "$NEW_NEXTCLOUD"/nextcloud ] && ls -d "$NEW_NEXTCLOUD"/old >/dev/null 2>&1 && ! mv -T "$NEW_NEXTCLOUD"/old "$NCPATH"
+    then
+        message+=" The old version could not be put back, it is in $NEW_NEXTCLOUD/old."
+    else
+        rm -rf "$NEW_NEXTCLOUD"
+        rm -f "$HTML/$STABLEVERSION.tar.bz2"
+    fi
+    start_if_stopped apache2 || message+=" Apache could not be started, please check 'systemctl status apache2'."
+    notify_admin_gui "Nextcloud update failed!" "$message"
+    msg_box "$message"
+}
+trap update_stopped EXIT
+
 # Stop Apache2
 print_text_in_color "$ICyan" "Stopping Apache2..."
 check_command systemctl stop apache2.service
@@ -1083,7 +1117,8 @@ then
     mkdir -p "$BACKUP"
 fi
 
-# Backup PostgreSQL
+# Backup PostgreSQL, root writes the dumps
+# shellcheck disable=2024
 if is_this_installed postgresql-common
 then
     cd /tmp
@@ -1098,13 +1133,13 @@ then
         then
             print_text_in_color "$ICyan" "Doing pgdump of $NCDB..."
             install -m 600 -o root -g root /dev/null "$BACKUP"/nextclouddb.dump
-            check_command sudo -u postgres pg_dump -Fc "$NCDB"  > "$BACKUP"/nextclouddb.dump
+            sudo -u postgres pg_dump -Fc "$NCDB" > "$BACKUP"/nextclouddb.dump || exit 1
             # Import:
             # sudo -u postgres pg_restore --verbose --clean --no-acl --no-owner -h localhost -U ncadmin -d nextcloud_db "$BACKUP"/nextclouddb.dump
         else
             print_text_in_color "$ICyan" "Doing pgdump of all databases..."
             install -m 600 -o root -g root /dev/null "$BACKUP"/alldatabases.dump
-            check_command sudo -u postgres pg_dumpall > "$BACKUP"/alldatabases.dump
+            sudo -u postgres pg_dumpall > "$BACKUP"/alldatabases.dump || exit 1
         fi
     else
         # If there's no issues, then continue as normal
@@ -1112,13 +1147,13 @@ then
         then
             print_text_in_color "$ICyan" "Doing pgdump of $NCDB..."
             install -m 600 -o root -g root /dev/null "$BACKUP"/nextclouddb.dump
-            check_command sudo -u postgres pg_dump -Fc "$NCDB"  > "$BACKUP"/nextclouddb.dump
+            sudo -u postgres pg_dump -Fc "$NCDB" > "$BACKUP"/nextclouddb.dump || exit 1
             # Import:
             # sudo -u postgres pg_restore --verbose --clean --no-acl --no-owner -h localhost -U ncadmin -d nextcloud_db "$BACKUP"/nextclouddb.dump
         else
             print_text_in_color "$ICyan" "Doing pgdump of all databases..."
             install -m 600 -o root -g root /dev/null "$BACKUP"/alldatabases.dump
-            check_command sudo -u postgres pg_dumpall > "$BACKUP"/alldatabases.dump
+            sudo -u postgres pg_dumpall > "$BACKUP"/alldatabases.dump || exit 1
         fi
     fi
 fi
@@ -1182,11 +1217,7 @@ done
 
 if [ -z "$BACKUP_OK" ]
 then
-    systemctl start apache2.service
-    notify_admin_gui \
-    "Nextcloud update failed!" \
-    "The backup to $BACKUP failed, so Nextcloud was not updated. Please check if the disk is full."
-    msg_box "Backup was not OK. Please check $BACKUP and see if the folders are backed up properly"
+    print_text_in_color "$IRed" "Backup was not OK. Please check $BACKUP and see if the folders are backed up properly"
     exit 1
 else
     print_text_in_color "$IGreen" "Backup OK!"
@@ -1207,7 +1238,7 @@ if [ -d "$BACKUP"/config/ ]
 then
     print_text_in_color "$ICyan" "$BACKUP/config/ exists"
 else
-    msg_box "Something went wrong with backing up your old Nextcloud instance
+    print_text_in_color "$IRed" "Something went wrong with backing up your old Nextcloud instance
 Please check in $BACKUP if config/ folder exist."
     exit 1
 fi
@@ -1220,13 +1251,15 @@ then
     send_mail \
     "New Nextcloud version found!" \
     "We will now start the update to Nextcloud $NCVERSION. $(date +%T)"
-    countdown "Removing old Nextcloud instance in 5 seconds..." "5"
-    rm -rf "$NCPATH"
+    # The old version stays until the new one is complete and has its config
     print_text_in_color "$IGreen" "Extracting new package...."
-    check_command tar -xjf "$HTML/$STABLEVERSION.tar.bz2" -C "$HTML"
+    check_command tar -xjf "$HTML/$STABLEVERSION.tar.bz2" -C "$NEW_NEXTCLOUD"
     rm "$HTML/$STABLEVERSION.tar.bz2"
     print_text_in_color "$IGreen" "Restoring config to Nextcloud..."
-    rsync -Aaxz "$BACKUP"/config "$NCPATH"/
+    check_command rsync -Aaxz "$BACKUP"/config "$NEW_NEXTCLOUD"/nextcloud/
+    countdown "Removing old Nextcloud instance in 5 seconds..." "5"
+    check_command mv "$NCPATH" "$NEW_NEXTCLOUD"/old
+    check_command mv -T "$NEW_NEXTCLOUD"/nextcloud "$NCPATH"
     bash "$SECURE" & spinner_loading
     # Don't execute the update before all cronjobs are finished
     check_running_cronjobs
@@ -1276,7 +1309,7 @@ then
         nextcloud_occ dav:sync-system-addressbook
     fi
 else
-    msg_box "Something went wrong with backing up your old Nextcloud instance
+    print_text_in_color "$IRed" "Something went wrong with backing up your old Nextcloud instance
 Please check in $BACKUP if the folders exist."
     exit 1
 fi
@@ -1324,15 +1357,13 @@ fi
 
 # Start Apache2
 start_if_stopped apache2
+trap - EXIT
+rm -rf "$NEW_NEXTCLOUD"
 
 # Just double check if the DB is started as well
 if is_this_installed postgresql-common
 then
-    if ! pgrep postgres >/dev/null 2>&1
-    then
-        print_text_in_color "$ICyan" "Starting PostgreSQL..."
-        systemctl start postgresql.service
-    fi
+    systemctl start postgresql.service
 fi
 
 # Restore apps from backup that are missing in the new Nextcloud installation
