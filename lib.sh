@@ -1053,12 +1053,9 @@ is_desec_installed() {
 # Check if deSEC is installed and add the needed variables if yes
 if [ -f "$SCRIPTS"/deSEC/.dedynauth ]
 then
-    if [ -f /etc/ddclient.conf ]
-    then
-        DEDYN_TOKEN=$(grep DEDYN_TOKEN "$SCRIPTS"/deSEC/.dedynauth | cut -d '=' -f2)
-        DEDYN_NAME=$(grep DEDYN_NAME "$SCRIPTS"/deSEC/.dedynauth | cut -d '=' -f2)
-        return 0
-    fi
+    DEDYN_TOKEN=$(grep DEDYN_TOKEN "$SCRIPTS"/deSEC/.dedynauth | cut -d '=' -f2)
+    DEDYN_NAME=$(grep DEDYN_NAME "$SCRIPTS"/deSEC/.dedynauth | cut -d '=' -f2)
+    return 0
 else
         msg_box "It seems like deSEC isn't configured on this server.
 Please run 'sudo bash $SCRIPTS/menu.sh --> Server Configuration --> deSEC' to configure it."
@@ -1109,6 +1106,9 @@ ${NONO_PORTS[*]}"
             fi
         done
     fi
+else
+    msg_box "Sorry, but the TLS certificate for $1 could not be generated. Please check the output above."
+    return 1
 fi
 }
 
