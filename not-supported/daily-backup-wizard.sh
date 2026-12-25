@@ -37,7 +37,7 @@ get_backup_mounts() {
 | grep "gid=root" | grep "umask=177" | grep "noauto" | awk '{print $2}')"
     BACKUP_MOUNTS+="\n"
     BACKUP_MOUNTS+="$(grep cifs /etc/fstab | grep "uid=root" | grep "gid=root" \
-| grep "file_mode=0600" | grep "dir_mode=0600" | grep "noauto" | awk '{print $2}')"
+| grep "file_mode=0600" | grep "dir_mode=0600" | grep -v "^\s*#" | awk '{print $2}')"
     BACKUP_MOUNTS+="\n"
     BACKUP_MOUNTS+="$(grep btrfs /etc/fstab | grep ",noauto" | awk '{print $2}')"
 }
