@@ -602,7 +602,8 @@ then
             then
                 sed -i "\|extension=inotify.so|d" "$PHP_INI"
             fi
-            yes no | pecl upgrade inotify
+            PECL_DIR="$(mktemp -d)" && yes no | TMPDIR="$PECL_DIR" pecl upgrade inotify
+            rm -rf "$PECL_DIR"
             if [ ! -f "$PHP_MODS_DIR"/inotify.ini ]
             then
                 touch "$PHP_MODS_DIR"/inotify.ini

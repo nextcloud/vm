@@ -52,8 +52,10 @@ else
 fi
 
 # Create torrent
-curl_to_dir "$GITHUB_REPO"/torrent trackers.txt /tmp
-transmission-create -o $TRANSMISSION_DL_DIR/nextcloudvmhanssonit.torrent -c "https://www.hanssonit.se/nextcloud-vm VERSION: $VERSION_TAG HUB: $VERSION_HUB" -t $(cat /tmp/trackers.txt) "$TRANSMISSION_DL_DIR"/"$NC_OVA"
+TRACKERS_DIR="$(mktemp -d)" || exit 1
+curl_to_dir "$GITHUB_REPO"/torrent trackers.txt "$TRACKERS_DIR"
+transmission-create -o $TRANSMISSION_DL_DIR/nextcloudvmhanssonit.torrent -c "https://www.hanssonit.se/nextcloud-vm VERSION: $VERSION_TAG HUB: $VERSION_HUB" -t $(cat "$TRACKERS_DIR"/trackers.txt) "$TRANSMISSION_DL_DIR"/"$NC_OVA"
+rm -r "$TRACKERS_DIR"
 
 # Seed it!
 transmission-remote -n 'transmission:transmission' --torrent="$TRANSMISSION_DL_DIR/nextcloudvmhanssonit.torrent" -a "$TRANSMISSION_DL_DIR/nextcloudvmhanssonit.torrent" --start --verify

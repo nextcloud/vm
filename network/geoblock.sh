@@ -103,8 +103,9 @@ Please report this issue to: $ISSUES"
 fi
 
 # maxminddb_module https://github.com/maxmind/mod_maxminddb
-cd /tmp
-curl_to_dir https://github.com/maxmind/mod_maxminddb/releases/download/1.2.0/ mod_maxminddb-1.2.0.tar.gz /tmp
+MAXMINDDB_DIR="$(mktemp -d)" || exit 1
+cd "$MAXMINDDB_DIR"
+curl_to_dir https://github.com/maxmind/mod_maxminddb/releases/download/1.2.0/ mod_maxminddb-1.2.0.tar.gz "$MAXMINDDB_DIR"
 tar -xzf mod_maxminddb-1.2.0.tar.gz
 cd mod_maxminddb-1.2.0
 
@@ -139,7 +140,7 @@ then
 
     # Cleanup
     cd /tmp
-    rm -rf mod_maxminddb-1.2.0 mod_maxminddb-1.2.0.tar.gz
+    rm -rf "$MAXMINDDB_DIR"
 else
     msg_box "Failed to configure MaxMindDB module compilation.
 
