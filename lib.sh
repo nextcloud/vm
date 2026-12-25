@@ -2201,6 +2201,29 @@ zpool_disk_is_named_by_uuid() {
 [ "$(zpool list -vHP "$POOLNAME" 2>/dev/null | awk 'NR>1 {print $1}')" = "/dev/disk/by-uuid/$(zpool get -H -o value guid "$POOLNAME" 2>/dev/null)" ]
 }
 
+# List the disks that nothing uses. wipefs opens a disk exclusively, so it fails when the disk or anything
+# on it is mounted, used as swap, or part of an active LVM, RAID or ZFS. With -n it doesn't write.
+get_unused_disks() {
+    local disk
+    for disk in $(lsblk -dno NAME,TYPE -e 1,2,7,11 | awk '$2 == "disk" {print $1}' | grep -v "mmcblk.*boot")
+    do
+        if wipefs -a -n "/dev/$disk" >/dev/null 2>&1
+        then
+            echo "$disk"
+        fi
+    done
+}
+
+# The list of what is on the disk can be longer than the box, so it needs a scrollbar
+ask_to_format() {
+    whiptail --title "$TITLE" --scrolltext --defaultno --yesno "Do you want to format $1?
+
+*** WARNING: ALL YOUR DATA WILL BE ERASED! ***
+
+Press Tab and then the arrow keys to see the whole list:
+$(lsblk -o NAME,SIZE,FSTYPE,LABEL,MODEL "$1")" "$WT_HEIGHT" "$WT_WIDTH" 3>&1 1>&2 2>&3
+}
+
 zpool_import_if_missing() {
 # ZFS needs to be installed
 if ! is_this_installed zfsutils-linux

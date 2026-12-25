@@ -307,20 +307,28 @@ $MENU_GUIDE" "$WT_HEIGHT" "$WT_WIDTH" 4 \
 fi
 
 case "$choice" in
-    "2 Disks Auto")
-        run_script DISK format-sdb
-        # Change to zfs-mount-generator
-        run_script DISK change-to-zfs-mount-generator
-        # Create daily zfs prune script
-        run_script DISK create-daily-zfs-prune
-
-    ;;
-    "2 Disks Manual")
-        run_script DISK format-chosen
-        # Change to zfs-mount-generator
-        run_script DISK change-to-zfs-mount-generator
-        # Create daily zfs prune script
-        run_script DISK create-daily-zfs-prune
+    "2 Disks Auto"|"2 Disks Manual")
+        if [ "$choice" = "2 Disks Auto" ]
+        then
+            FORMAT_SCRIPT=format-sdb
+        else
+            FORMAT_SCRIPT=format-chosen
+        fi
+        download_script DISK "$FORMAT_SCRIPT"
+        bash "$SCRIPTS/$FORMAT_SCRIPT.sh"
+        FORMAT_RESULT=$?
+        rm -f "$SCRIPTS/$FORMAT_SCRIPT.sh"
+        if [ "$FORMAT_RESULT" -eq 0 ]
+        then
+            # Change to zfs-mount-generator
+            run_script DISK change-to-zfs-mount-generator
+            # Create daily zfs prune script
+            run_script DISK create-daily-zfs-prune
+        # The disk script already said why it stopped. Provisioning only goes on when there is no unused disk (3)
+        elif [ -z "$PROVISIONING" ] || [ "$FORMAT_RESULT" -ne 3 ]
+        then
+            exit 1
+        fi
     ;;
     "1 Disk")
         print_text_in_color "$IRed" "1 Disk setup chosen."
