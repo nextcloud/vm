@@ -948,16 +948,19 @@ then
     systemctl restart notify_push.service
 fi
 
-if [ -f /tmp/minor.version ]
+# Older versions of update.sh put these files in /tmp
+find /tmp -maxdepth 1 -type f -user root -regex '/tmp/\(minor\|nextmajor\|prerelease\)\.version' -exec mv -t /run {} +
+
+if [ -f /run/minor.version ]
 then
-    NCBAD=$(cat /tmp/minor.version)
+    NCBAD=$(cat /run/minor.version)
     NCVERSION=$(curl -s -m 900 "$NCREPO"/ | sed --silent 's/.*href="nextcloud-\([^"]\+\).zip.asc".*/\1/p' | sort --version-sort | grep "${CURRENTVERSION%%.*}" | tail -1)
     export NCVERSION
     export STABLEVERSION="nextcloud-$NCVERSION"
-    rm -f /tmp/minor.version
-elif [ -f /tmp/nextmajor.version ]
+    rm -f /run/minor.version
+elif [ -f /run/nextmajor.version ]
 then
-    NCBAD=$(cat /tmp/nextmajor.version)
+    NCBAD=$(cat /run/nextmajor.version)
     if [ "$NCNEXT" -lt "15" ]
     then
         NCVERSION=$(curl -s -m 900 "$NCREPO"/ | sed --silent 's/.*href="nextcloud-\([^"]\+\).zip.asc".*/\1/p' | sort --version-sort | grep "$NCNEXT" | head -1)
@@ -971,29 +974,29 @@ then
     fi
     export NCVERSION
     export STABLEVERSION="nextcloud-$NCVERSION"
-    rm -f /tmp/nextmajor.version
-elif [ -f /tmp/prerelease.version ]
+    rm -f /run/nextmajor.version
+elif [ -f /run/prerelease.version ]
 then
     PRERELEASE_VERSION=yes
     msg_box "WARNING! You are about to update to a Beta/RC version of Nextcloud.\nThere's no turning back, \
 as it's not currently possible to downgrade.\n\nPlease only continue if you have made a backup, or took a snapshot."
     if ! yesno_box_no "Are you sure you would like to proceed?"
     then
-        rm -f /tmp/prerelease.version
+        rm -f /run/prerelease.version
         unset PRERELEASE_VERSION
     else
-        if grep -q beta /tmp/prerelease.version
+        if grep -q beta /run/prerelease.version
         then
             NCREPO="https://download.nextcloud.com/server/prereleases"
             NCVERSION=$(curl -s -m 900 $NCREPO/ | sed --silent 's/.*href="nextcloud-\([^"]\+\).zip.asc".*/\1/p' | sort --version-sort | tail -1)
             STABLEVERSION="nextcloud-$NCVERSION"
-            rm -f /tmp/prerelease.version
-        elif grep -q "rc" /tmp/prerelease.version
+            rm -f /run/prerelease.version
+        elif grep -q "rc" /run/prerelease.version
         then
             NCREPO="https://download.nextcloud.com/server/prereleases"
-            NCVERSION=$(cat /tmp/prerelease.version)
+            NCVERSION=$(cat /run/prerelease.version)
             STABLEVERSION="nextcloud-$NCVERSION"
-            rm -f /tmp/prerelease.version
+            rm -f /run/prerelease.version
         fi
     fi
 fi
