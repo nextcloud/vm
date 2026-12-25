@@ -1040,18 +1040,6 @@ then
    printf '%s\n' "\4" >> /etc/issue
 fi
 
-# Fix Realtek on PN51
-if asuspn51
-then
-    if ! version "$LATEST_VERSION" "$DISTRO" "$SUPPORTED_VERSION_MAX"
-    then
-        # Upgrade Realtek drivers
-        print_text_in_color "$ICyan" "Upgrading Realtek firmware..."
-        curl_to_dir https://raw.githubusercontent.com/nextcloud/vm/main/network/asusnuc pn51.sh "$SCRIPTS"
-        bash "$SCRIPTS"/pn51.sh
-    fi
-fi
-
 # Update if it's the Home/SME Server
 if home_sme_server
 then
