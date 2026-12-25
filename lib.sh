@@ -131,6 +131,8 @@ nc_update() {
     then
         CURRENTVERSION=$(grep "OC_VersionString" "$NCPATH"/version.php 2>/dev/null | awk -F "'" '{print $2}')
     fi
+    # A version only has digits and dots
+    CURRENTVERSION="${CURRENTVERSION%%[!0-9.]*}"
     NCVERSION=$(curl -s -m 900 $NCREPO/ | sed --silent 's/.*href="nextcloud-\([^"]\+\).zip.asc".*/\1/p' | sort --version-sort | tail -1)
     STABLEVERSION="nextcloud-$NCVERSION"
     NCMAJOR="${NCVERSION%%.*}"
