@@ -1044,20 +1044,6 @@ then
     exit
 fi
 
-# Check if PHP version is compatible with $NCVERSION
-# https://github.com/nextcloud/server/issues/29258
-# Nextcloud version:lowest PHP version
-for requirement in 16:71 20:72 21:73 24:74 26:80 31:81 32:81 33:82 36:83
-do
-    if [ "${NCVERSION%%.*}" -ge "${requirement%:*}" ] && [ "$(php -v | head -n 1 | cut -d " " -f 2 | cut -c 1,3)" -lt "${requirement#*:}" ]
-    then
-        msg_box "Your PHP version isn't compatible with the new version of Nextcloud. Please upgrade your PHP stack and try again.
-
-If you need support, please visit https://shop.hanssonit.se/product/upgrade-php-version-including-dependencies/"
-        exit
-    fi
-done
-
 # Upgrade Nextcloud
 if ! site_200 "$NCREPO"
 then
@@ -1066,6 +1052,28 @@ then
 fi
 
 countdown "Backing up files and upgrading to Nextcloud $NCVERSION in 10 seconds... Press CTRL+C to abort." "10"
+
+# Download and validate Nextcloud package
+check_command download_verify_nextcloud_stable
+
+if [ -f "$HTML/$STABLEVERSION.tar.bz2" ]
+then
+    print_text_in_color "$ICyan" "$HTML/$STABLEVERSION.tar.bz2 exists"
+else
+    msg_box "Aborting, something went wrong with the download"
+    exit 1
+fi
+
+# Let the new version check if it can run with this version of PHP
+if ! VERSIONCHECK=$(tar --occurrence=1 -xjOf "$HTML/$STABLEVERSION.tar.bz2" nextcloud/lib/versioncheck.php) \
+|| ! sudo -u www-data php <<< "$VERSIONCHECK"
+then
+    rm "$HTML/$STABLEVERSION.tar.bz2"
+    msg_box "The check of your PHP version failed, so Nextcloud was not updated. If your PHP version isn't compatible with Nextcloud $NCVERSION, please change your PHP stack to a supported version and try again.
+
+If you need support, please visit https://shop.hanssonit.se/product/upgrade-php-version-including-dependencies/"
+    exit 1
+fi
 
 # Rename snapshot
 if [ -n "$SNAPSHOT_EXISTS" ]
@@ -1190,17 +1198,6 @@ then
     exit 1
 else
     print_text_in_color "$IGreen" "Backup OK!"
-fi
-
-# Download and validate Nextcloud package
-check_command download_verify_nextcloud_stable
-
-if [ -f "$HTML/$STABLEVERSION.tar.bz2" ]
-then
-    print_text_in_color "$ICyan" "$HTML/$STABLEVERSION.tar.bz2 exists"
-else
-    msg_box "Aborting, something went wrong with the download"
-    exit 1
 fi
 
 if [ -d "$BACKUP"/config/ ]
