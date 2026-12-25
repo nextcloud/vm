@@ -664,7 +664,7 @@ then
 "We have updated GeoBlock to a new version which isn't compatible with the old one.
 Please reinstall with the menu script to get the latest version.
 
-sudo bash /ar/scripts/menu.sh --> Server Configuration --> GeoBlock"
+sudo bash /var/scripts/menu.sh --> Server Configuration --> GeoBlock"
     fi
 elif [ -f "$GEOBLOCK_MOD" ]
 then
@@ -1380,7 +1380,7 @@ then
                 then
                     print_text_in_color "$IGreen" "Re-enabled $app"
                 else
-                    print_text_in_color "$IRed" "Could not re-enable $app (may be incompatible with Nextcloud $CURRENTVERSION_after)"
+                    print_text_in_color "$IRed" "Could not re-enable $app (may be incompatible with Nextcloud $CURRENTVERSION)"
                 fi
             fi
         fi
@@ -1471,7 +1471,7 @@ Please report this issue to $ISSUES
 Maintenance mode is kept on."
     notify_admin_gui \
     "Nextcloud update failed!" \
-    "Your Nextcloud update failed, please check the logs at $VMLOGS/update.log"
+    "Your Nextcloud update failed, please check the logs in $VMLOGS/updates"
     nextcloud_occ status
     if [ -n "$SNAPSHOT_EXISTS" ]
     then

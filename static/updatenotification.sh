@@ -51,12 +51,12 @@ if [ "$NCVERSION" == "$NCMIN" ] && version_gt "$NCMIN" "$REPORTEDMIN" && version
 then
     sed -i "s|^REPORTEDMAJ.*|REPORTEDMAJ=$NCVERSION|" $SCRIPTS/updatenotification.sh
     sed -i "s|^REPORTEDMIN.*|REPORTEDMIN=$NCMIN|" $SCRIPTS/updatenotification.sh
-    if crontab -l -u root | grep -q $SCRIPTS/menu.sh
+    if crontab -l -u root | grep -v "^\s*#" | grep -q $SCRIPTS/update.sh
     then
         notify_admin_gui \
         "New minor Nextcloud Update!" \
         "Nextcloud $NCMIN just became available. Since you are running Automatic \
-Updates every month on Saturdays at $AUT_UPDATES_TIME:00, you don't need to bother about updating \
+Updates every Saturday at $AUT_UPDATES_TIME:00, you don't need to bother about updating \
 the server to minor Nextcloud versions manually, as that's already taken care of."
     else
         notify_admin_gui \
@@ -70,7 +70,7 @@ fi
 if version_gt "$NCMIN" "$REPORTEDMIN" && version_gt "$NCMIN" "$CURRENTVERSION"
 then
     sed -i "s|^REPORTEDMIN.*|REPORTEDMIN=$NCMIN|" $SCRIPTS/updatenotification.sh
-    if crontab -l -u root | grep -q $SCRIPTS/menu.sh
+    if crontab -l -u root | grep -v "^\s*#" | grep -q $SCRIPTS/update.sh
     then
         notify_admin_gui \
         "New minor Nextcloud Update!" \
