@@ -51,11 +51,6 @@ else
     echo "$NC_OVA already exists in transmission default downloads directory, skipping download"
 fi
 
-# Set more memory to sysctl
-#echo "net.core.rmem_max = 16777216" >> /etc/sysctl.conf
-#echo "net.core.wmem_max = 4194304" >> /etc/sysctl.conf
-#sysctl -p
-
 # Create torrent
 curl_to_dir "$GITHUB_REPO"/torrent trackers.txt /tmp
 transmission-create -o $TRANSMISSION_DL_DIR/nextcloudvmhanssonit.torrent -c "https://www.hanssonit.se/nextcloud-vm VERSION: $VERSION_TAG HUB: $VERSION_HUB" -t $(cat /tmp/trackers.txt) "$TRANSMISSION_DL_DIR"/"$NC_OVA"
