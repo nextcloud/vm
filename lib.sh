@@ -40,7 +40,6 @@ DISTRO=$(lsb_release -sr)
 CODENAME=$(lsb_release -sc)
 KEYBOARD_LAYOUT=$(localectl status | grep "Layout" | awk '{print $3}')
 # Hypervisor
-###  TODO ### HYPERVISOR=$(dmesg --notime | grep -i hypervisor | cut -d ':' -f2 | head -1 | tr -d ' ')
 SYSVENDOR=$(cat /sys/devices/virtual/dmi/id/sys_vendor)
 # Network
 IFACE=$(ip r | grep "default via" | awk '{print $5}')
@@ -98,7 +97,6 @@ DESEC="$GITHUB_REPO/addons/deSEC"
 MENU="$GITHUB_REPO/menu"
 DISK="$GITHUB_REPO/disk"
 NETWORK="$GITHUB_REPO/network"
-VAGRANT_DIR="$GITHUB_REPO/vagrant"
 NOT_SUPPORTED_FOLDER="$GITHUB_REPO/not-supported"
 NCREPO="https://download.nextcloud.com/server/releases"
 ISSUES="https://github.com/nextcloud/vm/issues"
@@ -228,8 +226,6 @@ fulltextsearch_install() {
         print_text_in_color "$ICyan" "Falling back to known stable version..."
         FULLTEXTSEARCH_IMAGE_NAME_LATEST_TAG="8.16.1"
     fi    
-    # Legacy, changed 2023-09-21
-    DOCKER_IMAGE_NAME=es01
     # Legacy, not used at all
     RORDIR=/opt/es/
     OPNSDIR=/opt/opensearch
@@ -274,7 +270,6 @@ appapi_install() {
     # Get list of all External Apps
     EXAPPS_LIST=$(nextcloud_occ app_api:app:list 2>/dev/null | grep -E "^\s*-\s" | sed 's/^\s*-\s*//' || true)
     # AppAPI test application URLs
-    TEST_APPS=("test-deploy" "app-skeleton-python")
     TEST_APP_URLS=(
         "https://raw.githubusercontent.com/nextcloud/test-deploy/main/appinfo/info.xml"
         "https://raw.githubusercontent.com/nextcloud/app-skeleton-python/main/appinfo/info.xml"
@@ -292,29 +287,6 @@ cleanup_test_app() {
         docker stop "nc_app_${app_id}" 2>/dev/null || true
         docker rm -f "nc_app_${app_id}" 2>/dev/null || true
     fi
-}
-
-# Function to register daemon for AppAPI
-register_daemon() {
-    local daemon_name="$1"
-    local daemon_label="$2"
-    shift 2
-    local extra_args=("$@")
-    
-    print_text_in_color "$ICyan" "Registering $daemon_label Deploy Daemon..."
-    if ! nextcloud_occ app_api:daemon:register \
-        "$daemon_name" \
-        "$daemon_label" \
-        "docker-install" \
-        "http" \
-        "${extra_args[@]}"
-    then
-        msg_box "Failed to register $daemon_label Deploy Daemon.
-
-Please check Nextcloud logs for details."
-        return 1
-    fi
-    return 0
 }
 
 ## FUNCTIONS
@@ -873,17 +845,6 @@ calculate_max_children() {
 }
 
 test_connection() {
-version(){
-    local h t v
-
-    [[ $2 = "$1" || $2 = "$3" ]] && return 0
-
-    v=$(printf '%s\n' "$@" | sort -V)
-    h=$(head -n1 <<<"$v")
-    t=$(tail -n1 <<<"$v")
-
-    [[ $2 != "$h" && $2 != "$t" ]]
-}
 if ! version "$SUPPORTED_VERSION_MIN" "$DISTRO" "$SUPPORTED_VERSION_MAX"
 then
     print_text_in_color "$IRed" "Your current Ubuntu version is $DISTRO but must be between \
@@ -1305,12 +1266,6 @@ fi
 install_if_not() {
 if ! dpkg-query -W -f='${Status}' "${1}" | grep -q "ok installed"
 then
-    # https://askubuntu.com/questions/1235914/hash-sum-mismatch-error-due-to-identical-sha1-and-md5-but-different-sha256#1242739
-    #if ! -f /etc/gcrypt/hwf.deny ]
-    #then
-    #    mkdir -p /etc/gcrypt
-    #    echo all > /etc/gcrypt/hwf.deny
-    #fi
     apt-get update -q4 & spinner_loading && RUNLEVEL=1 apt-get install "${1}" -y
 fi
 }
@@ -1422,17 +1377,6 @@ nextcloud_occ_no_check "$@";
 }
 
 network_ok() {
-version(){
-    local h t v
-
-    [[ $2 = "$1" || $2 = "$3" ]] && return 0
-
-    v=$(printf '%s\n' "$@" | sort -V)
-    h=$(head -n1 <<<"$v")
-    t=$(tail -n1 <<<"$v")
-
-    [[ $2 != "$h" && $2 != "$t" ]]
-}
 if version "$SUPPORTED_VERSION_MIN" "$DISTRO" "$SUPPORTED_VERSION_MAX"
 then
     print_text_in_color "$ICyan" "Testing if network is OK..."
@@ -1736,18 +1680,6 @@ Press [OK] to continue the update, or press [CTRL+C] to abort.
 
 If you are using Nextcloud $1 and later and still see this message,
 or experience other issues then please report this to $ISSUES"
-
-    # Download the latest updater
-#    cd $NCPATH
-#    curl sLO https://github.com/nextcloud/updater/archive/main.zip
-#    install_if_not unzip
-#    unzip -q master.zip
-#    rm master.zip*
-#    rm updater/ -R
-#    mv updater-master/ updater/
-#    download_script STATIC setup_secure_permissions_nextcloud -P $SCRIPTS
-#    bash $SECURE
-#    cd
 
     # Do the upgrade
     chown -R www-data:www-data "$NCPATH"
@@ -2426,13 +2358,6 @@ add_trusted_key_and_repo() {
         print_text_in_color "$ICyan" "Adding trusted key in /etc/apt/keyrings/$1..."
         curl -sL "$2"/"$1" | tee -a /etc/apt/keyrings/"$1"
         echo "deb [signed-by=/etc/apt/keyrings/$1] $3 $4" > "/etc/apt/sources.list.d/$5"
-        apt-get update -q4 & spinner_loading
-    elif version 20.04 "$DISTRO" 20.04.10
-    then
-        # Legacy way with apt-key
-        print_text_in_color "$ICyan" "Adding trusted key with apt-key..."
-        curl -sL "$2"/"$1" | apt-key add -
-        echo "deb $3 $4" > "/etc/apt/sources.list.d/$5"
         apt-get update -q4 & spinner_loading
     fi
 }
