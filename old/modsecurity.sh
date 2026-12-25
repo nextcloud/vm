@@ -94,5 +94,5 @@ check_command sed -i 's|# SecDefaultAction "phase:2,nolog,auditlog,pass"|SecDefa
 if [ -f /etc/modsecurity/whitelist.conf ]
 then
     print_text_in_color "$IGreen" "ModSecurity activated!"
-    restart_webserver
+    check_command restart_webserver
 fi

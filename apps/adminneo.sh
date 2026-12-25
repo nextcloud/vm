@@ -30,7 +30,7 @@ else
     # Removal
     check_external_ip # Check that the script can see the external IP (apache fails otherwise)
     a2dissite adminneo.conf
-    restart_webserver
+    check_command restart_webserver
     rm -f $ADMINNEO_CONF
     rm -rf $ADMINNEODIR
 
@@ -46,7 +46,7 @@ else
         check_command apt-get purge adminer -y
     fi
 
-    restart_webserver
+    check_command restart_webserver
     # Show successful uninstall if applicable
     removal_popup "$SCRIPT_NAME"
 fi
@@ -201,7 +201,7 @@ The script will exit."
 else
     # Allow local access:
     check_command sed -i "s|local   all             postgres                                peer|local   all             postgres                                md5|g" /etc/postgresql/*/main/pg_hba.conf
-    restart_webserver
+    check_command restart_webserver
 
     msg_box "AdminNeo was successfully installed and can be reached here:
 https://$ADDRESS:9443

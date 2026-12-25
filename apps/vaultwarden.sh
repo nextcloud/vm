@@ -182,7 +182,7 @@ if generate_cert  "$SUBDOMAIN"
 then
     print_text_in_color "$IGreen" "Certs are generated!"
     a2ensite "$SUBDOMAIN.conf"
-    restart_webserver
+    check_command restart_webserver
 else
     # remove settings to be able to start over again
     rm -f "$HTTPS_CONF"

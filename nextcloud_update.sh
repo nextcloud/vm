@@ -412,7 +412,7 @@ then
         # Just make sure that MPM_EVENT is default
         a2dismod mpm_prefork
         a2enmod mpm_event
-        restart_webserver
+        check_command restart_webserver
     fi
 fi
 
@@ -675,7 +675,7 @@ then
 fi
 
 # Make sure services are restarted, Apache loads a new GeoBlock database here
-restart_webserver
+check_command restart_webserver
 
 # Update docker containers and remove Watchtower if Bitwarden is present due to compatibility issue
 # If Watchtower is installed, but Bitwarden is missing, then let watchtower do its thing
@@ -934,7 +934,7 @@ then
     # Restart Apache
     if check_command apachectl configtest
     then
-        restart_webserver
+        check_command restart_webserver
     fi
 fi
 
@@ -1268,7 +1268,7 @@ then
         if ! grep -rq opcache.interned_strings_buffer="$opcache_interned_strings_buffer_value" "$PHP_INI"
         then
             sed -i "s|opcache.interned_strings_buffer=.*|opcache.interned_strings_buffer=$opcache_interned_strings_buffer_value|g" "$PHP_INI"
-            restart_webserver
+            check_command restart_webserver
         fi
     fi
     if [ "${CURRENTVERSION%%.*}" -ge "27" ]
@@ -1396,7 +1396,7 @@ then
     if grep -q 'Header always set Referrer-Policy' /etc/apache2/sites-available/"$(hostname -f)".conf
     then
         sed -i '\|Header always set Referrer-Policy|d' /etc/apache2/sites-available/"$(hostname -f)".conf
-        restart_webserver
+        check_command restart_webserver
     fi
 fi
 

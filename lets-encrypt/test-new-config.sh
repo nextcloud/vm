@@ -79,7 +79,7 @@ else
     a2ensite "$TLS_CONF"
     a2ensite "$HTTP_CONF"
     a2ensite 000-default.conf
-    restart_webserver
+    check_command restart_webserver
     msg_box "Couldn't load new config, reverted to old settings. Self-signed TLS is OK!"
     exit 1
 fi
