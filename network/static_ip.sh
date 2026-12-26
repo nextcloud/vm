@@ -35,6 +35,10 @@ root_check
 # Check Ubuntu version
 check_distro_version
 
+# The new settings are written to this folder first
+NETPLAN_NEW="$(mktemp -d)" || exit 1
+trap 'rm -rf "$NETPLAN_NEW"' EXIT
+
 # Copy old interfaces files
 NETPLAN_BACKUP="$(mktemp -d /tmp/netplan_io_backup.XXXXXX)" || exit 1
 msg_box "Copying old netplan.io config files file to:
@@ -120,6 +124,7 @@ $DNS2
         DNSs="$DNS1,$DNS2"
     fi
 
+    unset NSIP1 NSIP2
     if yesno_box_no "Do you want to set your own nameservers?"
     then
         # Loop until user is happy with the nameserver 1
@@ -178,9 +183,12 @@ Just hit enter to choose the current NS1.\nYour current NS1 is: $DNS1")
     fi
 
     # Check if IFACE is empty, if yes, try another method:
-    if [ -n "$IFACE" ]
+    if [ -z "$IFACE" ]
     then
-        cat <<-IPCONFIG > "$INTERFACES"
+        IFACE="$IFACE2"
+    fi
+
+    cat <<-IPCONFIG > "$NETPLAN_NEW"/new
 network:
    version: 2
    ethernets:
@@ -196,52 +204,48 @@ network:
            addresses: [$DNSs]
 IPCONFIG
 
-        msg_box "These are your settings, please make sure they are correct:
+    msg_box "These are your settings, please make sure they are correct:
 
-$(cat /etc/netplan/nextcloud.yaml)"
-        chmod 600 /etc/netplan/nextcloud.yaml
-        netplan try
-        set_systemd_resolved_dns "$IFACE"
-    else
-        cat <<-IPCONFIGnonvmware > "$INTERFACES"
-network:
-   version: 2
-   ethernets:
-       $IFACE2: #object name
-         dhcp4: false # dhcp v4 disable
-         dhcp6: false # dhcp v6 disable
-         addresses:
-         - $LANIP
-         routes:
-          - to: default
-            via: $GATEWAYIP
-         nameservers:
-           addresses: [$DNSs]
-IPCONFIGnonvmware
+$(cat "$NETPLAN_NEW"/new)"
 
-        msg_box "These are your settings, please make sure they are correct:
-
-$(cat /etc/netplan/nextcloud.yaml)"
-        chmod 600 /etc/netplan/nextcloud.yaml
-        netplan try
-        set_systemd_resolved_dns "$IFACE2"
-    fi
-
-    if test_connection
+    # Netplan only reads the new settings from its own folder, so keep the old ones until they are confirmed
+    rm -f "$NETPLAN_NEW"/old
+    if [ -f "$INTERFACES" ]
     then
-        sleep 1
-        msg_box "Static IP successfully set!"
-        rm -f /etc/netplan/00-installer-config.yaml
-        break
+        check_command cp "$INTERFACES" "$NETPLAN_NEW"/old
     fi
 
-    cat << BADNETWORKTEXT
+    # The exit code of "netplan try" is the same when the user didn't confirm, only its text tells.
+    # "script" gives it a terminal, so that Ctrl+C only reaches netplan.
+    if ! cp "$NETPLAN_NEW"/new "$INTERFACES" || ! chmod 600 "$INTERFACES" \
+|| ! script -qc "netplan try" /dev/null | tee /dev/tty | grep "^Configuration accepted" >/dev/null
+    then
+        if [ -f "$NETPLAN_NEW"/old ]
+        then
+            check_command cp "$NETPLAN_NEW"/old "$INTERFACES"
+        else
+            check_command rm -f "$INTERFACES"
+        fi
+        msg_box "The new settings are not valid or were not confirmed, so you still have the old ones."
+    else
+        set_systemd_resolved_dns "$IFACE"
+        if test_connection
+        then
+            sleep 1
+            msg_box "Static IP successfully set!"
+            rm -f /etc/netplan/00-installer-config.yaml
+            break
+        fi
+
+        cat << BADNETWORKTEXT
 
 The network settings do not provide access to the Internet and/or the DNS
 servers are not reachable. Unless Wi-Fi is required and still to be configured
 proceeding will not succeed.
 
 BADNETWORKTEXT
+    fi
+
     if ! yesno_box_yes "Try new network settings?"
     then
         break

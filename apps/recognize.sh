@@ -51,11 +51,11 @@ else
     # Ask for removal or reinstallation
     reinstall_remove_menu "$SCRIPT_NAME"
     # Removal
-    if yesno_box_no "Do you want to remove all facerecognitions and tags that were generated until now?"
+    if yesno_box_no "Do you want to remove all facerecognitions and tags that were generated until now?
+The names of the tags stay in the list of tags, since you may use them as well."
     then
         print_text_in_color "$ICyan" "This will take some time..."
         nextcloud_occ_no_check recognize:remove-legacy-tags
-        nextcloud_occ_no_check recognize:cleanup-tags
         nextcloud_occ_no_check recognize:reset-face-clusters
         nextcloud_occ_no_check recognize:reset-faces
         nextcloud_occ_no_check recognize:reset-tags
