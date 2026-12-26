@@ -35,17 +35,6 @@ else
     removal_popup "$SCRIPT_NAME"
 fi
 
-# Check if EuroOffice (or the legacy OnlyOffice) is previously installed
-# If yes, then stop and prune the docker container
-if does_this_docker_exist 'ghcr.io/euro-office/documentserver' || does_this_docker_exist 'onlyoffice/documentserver'
-then
-    # Removal (also cleans up a legacy OnlyOffice install)
-    remove_eurooffice_docker
-fi
-
-# Remove all office apps
-remove_all_office_apps
-
 # Ask for the domain for Collabora
 SUBDOMAIN=$(input_box_flow "Collabora subdomain e.g: office.yourdomain.com
 
@@ -107,12 +96,29 @@ cpu_check 2 Collabora
 # Check if Nextcloud is installed with TLS
 check_nextcloud_https "Collabora (Docker)"
 
+# Check if EuroOffice (or the legacy OnlyOffice) is previously installed
+# If yes, then stop and prune the docker container
+if does_this_docker_exist 'ghcr.io/euro-office/documentserver' || does_this_docker_exist 'onlyoffice/documentserver'
+then
+    # Removal (also cleans up a legacy OnlyOffice install)
+    remove_eurooffice_docker
+fi
+
+# Remove all office apps
+remove_all_office_apps
+
 # Install Docker
 install_docker
 
 # Install Collabora docker
 docker pull collabora/code:latest
-docker run -t -d -p 127.0.0.1:9980:9980 -e "aliasgroup1=https://$NCDOMAIN:443" --restart always --name code --cap-add MKNOD collabora/code
+if ! docker run -t -d -p 127.0.0.1:9980:9980 -e "aliasgroup1=https://$NCDOMAIN:443" --restart always --name code --cap-add MKNOD collabora/code
+then
+    msg_box "Failed to create the Collabora container.
+
+Please report this issue here $ISSUES if you can't solve it yourself."
+    exit 1
+fi
 
 # Install Apache2
 install_if_not apache2
