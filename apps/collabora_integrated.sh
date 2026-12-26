@@ -39,6 +39,15 @@ else
     removal_popup "$SCRIPT_NAME"
 fi
 
+# Nextcloud 19 is required.
+lowest_compatible_nc 19
+
+ram_check 2 Collabora
+cpu_check 2 Collabora
+
+# Check if Nextcloud is installed with TLS
+check_nextcloud_https "Collabora (Integrated)"
+
 # Check if Collabora is installed using the old method
 if does_this_docker_exist 'collabora/code'
 then
@@ -55,15 +64,6 @@ fi
 
 # Remove all office apps
 remove_all_office_apps
-
-# Nextcloud 19 is required.
-lowest_compatible_nc 19
-
-ram_check 2 Collabora
-cpu_check 2 Collabora
-
-# Check if Nextcloud is installed with TLS
-check_nextcloud_https "Collabora (Integrated)"
 
 # Install Collabora
 msg_box "We will now install Collabora.
