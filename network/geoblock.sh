@@ -319,9 +319,12 @@ GEOBLOCKALLOW_CREATE
 # Enable config
 check_command a2enconf geoblock
 
-if check_command systemctl restart apache2
+if systemctl restart apache2
 then
     msg_box "GeoBlock was successfully configured"
 else
-    msg_box "Something went wrong, please check Apache error logs."
+    a2disconf geoblock
+    check_command systemctl restart apache2
+    msg_box "Apache2 could not restart with the new settings, so they were switched off again. Please check Apache error logs."
+    exit 1
 fi
