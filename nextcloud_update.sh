@@ -133,6 +133,16 @@ echo "alias run_update_nextcloud='bash /var/scripts/update.sh'"
 } > /root/.bash_aliases
 fi
 
+# Bitwarden stops together with Docker, so it has to start together with it too
+if [ "$(systemctl is-enabled bitwarden 2>/dev/null)" = "enabled" ]
+then
+    if grep -qs "^WantedBy=multi-user\.target$" /etc/systemd/system/bitwarden.service
+    then
+        sed -i --follow-symlinks "s|^WantedBy=multi-user\.target$|& docker.service|" /etc/systemd/system/bitwarden.service
+    fi
+    systemctl add-wants docker.service bitwarden.service
+fi
+
 # Inform about started update
 notify_admin_gui \
 "Update script started!" \
@@ -229,6 +239,32 @@ rm -f /root/migrate-between-psql-versions.sh
 rm -f "$SCRIPTS"/php-upgrade.sh
 rm -f "$SCRIPTS"/db-migration.sh
 rm -f "$SCRIPTS"/migrate-between-psql-versions.sh
+
+# Remove the Realtek driver we built for the PN51: it can't be built on Ubuntu 24.04, and the kernel has its own
+# https://github.com/nextcloud/vm/issues/2920
+if asuspn51
+then
+    for version in 9.005.06 9.006.04 9.007.01 9.008.00 9.009.00 9.009.01 9.010.01 9.011.00
+    do
+        # Only remove it if dkms.conf is exactly what we wrote
+        if cmp -s /usr/src/r8125-"$version"/dkms.conf - <<DKMSCONFIG
+PACKAGE_NAME="r8125"
+PACKAGE_VERSION="$version"
+BUILT_MODULE_NAME[0]="\$PACKAGE_NAME"
+DEST_MODULE_LOCATION[0]="/updates/dkms"
+AUTOINSTALL="YES"
+REMAKE_INITRD="YES"
+CLEAN="rm src/@PKGNAME@.ko src/*.o || true"
+DKMSCONFIG
+        then
+            if [ /var/lib/dkms/r8125/"$version"/source -ef /usr/src/r8125-"$version" ]
+            then
+                dkms remove r8125/"$version" --all
+            fi
+            rm -rf /usr/src/r8125-"$version"
+        fi
+    done
+fi
 
 # Fix bug in nextcloud.sh
 CURRUSR="$(getent group sudo | cut -d: -f4 | cut -d, -f1)"
@@ -405,18 +441,6 @@ then
         a2dismod mpm_prefork
         a2enmod mpm_event
         check_command restart_webserver
-    fi
-fi
-
-# Fix Realtek on PN51
-if asuspn51
-then
-    if ! version "$LATEST_VERSION" "$DISTRO" "$SUPPORTED_VERSION_MAX"
-    then
-        # Upgrade Realtek drivers
-        print_text_in_color "$ICyan" "Upgrading Realtek firmware..."
-        curl_to_dir https://raw.githubusercontent.com/nextcloud/vm/main/network/asusnuc pn51.sh "$SCRIPTS"
-        bash "$SCRIPTS"/pn51.sh
     fi
 fi
 
@@ -1095,7 +1119,7 @@ update_stopped() {
         sudo -u www-data php "$NCPATH"/occ maintenance:mode --on && message+=" Maintenance mode is on."
         message+=" Please copy the apps that are missing in $NCPATH/apps from $BACKUP/apps, \
 then run 'sudo -u www-data php $NCPATH/occ maintenance:mode --off' and 'sudo -u www-data php $NCPATH/occ upgrade'. \
-Your backups are in $BACKUP, or were moved to $BACKUP-OLD."
+Your backups are in $BACKUP."
     else
         message="Nextcloud was not updated, you still have version $CURRENTVERSION. \
 Please check if the disk is full, and run the update by hand to see what went wrong."
@@ -1117,6 +1141,30 @@ trap update_stopped EXIT
 # Stop Apache2
 print_text_in_color "$ICyan" "Stopping Apache2..."
 check_command systemctl stop apache2.service
+
+# Move backups to location according to $VAR
+if [ -d /var/NCBACKUP/ ]
+then
+    mv /var/NCBACKUP "$BACKUP"
+    mv /var/NCBACKUP-OLD "$BACKUP"-OLD/
+fi
+
+# Check if backup exists and move to old
+print_text_in_color "$ICyan" "Backing up data..."
+install_if_not rsync
+LAST_YEAR="$(date --date='1 year ago' +%Y)"
+if [ -n "$(ls "$BACKUP" 2>/dev/null)" ]
+then
+    mkdir -p "$BACKUP"-OLD/"$(date +%Y-%m-%d-%H%M%S)"
+    rsync -Aaxz --remove-source-files "$BACKUP"/* "$BACKUP"-OLD/"$(date +%Y-%m-%d-%H%M%S)"
+    find "$BACKUP"/ -mindepth 1 -type d -empty -delete
+fi
+
+# Never overwrite the last dump, for example if there was no space to move it
+if [ -f "$BACKUP"/nextclouddb.dump ] || [ -f "$BACKUP"/alldatabases.dump ]
+then
+    exit 1
+fi
 
 # Create backup dir (/mnt/NCBACKUP/)
 if [ ! -d "$BACKUP" ]
@@ -1165,32 +1213,8 @@ then
     fi
 fi
 
-# Prevent apps from breaking the update due to incompatibility
-# Fixes errors like https://github.com/nextcloud/vm/issues/1834
-# Needs to be executed before backing up the config directory
-if [ "${CURRENTVERSION%%.*}" -lt "${NCVERSION%%.*}" ]
-then
-    print_text_in_color "$ICyan" "Deleting 'app_install_overwrite array' to prevent app breakage..."
-    nextcloud_occ config:system:delete app_install_overwrite
-fi
-
-# Move backups to location according to $VAR
-if [ -d /var/NCBACKUP/ ]
-then
-    mv /var/NCBACKUP "$BACKUP"
-    mv /var/NCBACKUP-OLD "$BACKUP"-OLD/
-fi
-
-# Check if backup exists and move to old
-print_text_in_color "$ICyan" "Backing up data..."
-if [ -d "$BACKUP" ]
-then
-    install_if_not rsync
-    mkdir -p "$BACKUP"-OLD/"$(date +%Y-%m-%d-%H%M%S)"
-    rsync -Aaxz --remove-source-files "$BACKUP"/* "$BACKUP"-OLD/"$(date +%Y-%m-%d-%H%M%S)"
-    rm -rf "$BACKUP"-OLD/"$(date --date='1 year ago' +%Y)"*
-    find "$BACKUP"/ -mindepth 1 -type d -empty -delete
-fi
+# Remove the backups from last year
+rm -rf "$BACKUP"-OLD/"$LAST_YEAR"*
 
 # Save the list of enabled apps before upgrade (to re-enable them after upgrade)
 # https://github.com/nextcloud/vm/issues/2797
@@ -1256,6 +1280,13 @@ then
     countdown "Removing old Nextcloud instance in 5 seconds..." "5"
     check_command mv "$NCPATH" "$NEW_NEXTCLOUD"/old
     check_command mv -T "$NEW_NEXTCLOUD"/nextcloud "$NCPATH"
+    # Prevent apps from breaking the update due to incompatibility
+    # Fixes errors like https://github.com/nextcloud/vm/issues/1834
+    if [ "${CURRENTVERSION%%.*}" -lt "${NCVERSION%%.*}" ]
+    then
+        print_text_in_color "$ICyan" "Deleting 'app_install_overwrite array' to prevent app breakage..."
+        nextcloud_occ config:system:delete app_install_overwrite
+    fi
     bash "$SECURE" & spinner_loading
     # Don't execute the update before all cronjobs are finished
     check_running_cronjobs
