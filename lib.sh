@@ -1743,6 +1743,7 @@ fi
 }
 
 remove_collabora_docker() {
+    local SUBDOMAIN
     # Check if Collabora is previously installed
     # If yes, then stop and prune the docker container
     docker_prune_this 'collabora/code'
@@ -1773,6 +1774,7 @@ remove_collabora_docker() {
 }
 
 remove_eurooffice_docker() {
+    local SUBDOMAIN
     # Check if EuroOffice or the legacy OnlyOffice is previously installed
     # If yes, then stop and prune the docker container
     # The legacy OnlyOffice image (onlyoffice/documentserver) is still removed
