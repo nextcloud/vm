@@ -207,7 +207,9 @@ check_command a2ensite adminneo.conf
 
 if ! restart_webserver
 then
-    msg_box "Apache2 could not restart...
+    a2dissite adminneo.conf
+    check_command restart_webserver
+    msg_box "Apache2 could not restart with the new settings, so they were switched off again...
 The script will exit."
     exit 1
 else

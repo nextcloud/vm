@@ -1090,7 +1090,7 @@ ${NONO_PORTS[*]}"
         while :
         do
             DEDYNPORT=$(input_box_flow "Please choose which port you want between 1024 - 49151.\n\nPlease remember to open this port in your firewall.")
-            if (("$DEDYNPORT" >= 1024 && "$DEDYNPORT" <= 49151))
+            if [[ "$DEDYNPORT" =~ ^[1-9][0-9]*$ ]] && (("$DEDYNPORT" >= 1024 && "$DEDYNPORT" <= 49151))
             then
                 if check_nono_ports "$DEDYNPORT"
                 then
@@ -1099,7 +1099,13 @@ ${NONO_PORTS[*]}"
                     if ! grep -q "Listen $DEDYNPORT" /etc/apache2/ports.conf
                     then
                         echo "Listen $DEDYNPORT" >> /etc/apache2/ports.conf
-                        check_command restart_webserver
+                        if ! restart_webserver
+                        then
+                            sed -i "\|^Listen $DEDYNPORT$|d" /etc/apache2/ports.conf
+                            check_command restart_webserver
+                            msg_box "Apache2 could not use port $DEDYNPORT, please try again with another one."
+                            continue
+                        fi
                     fi
                     break
                 fi
