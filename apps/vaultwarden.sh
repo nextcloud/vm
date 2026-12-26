@@ -211,7 +211,7 @@ ADMIN_PASS=$(gen_passwd "$SHUF" "A-Za-z0-9")
 
 # Install docker-container
 docker pull vaultwarden/server:latest
-docker run -d --name vaultwarden \
+if ! docker run -d --name vaultwarden \
   --user nobody \
   -e ADMIN_TOKEN="$ADMIN_PASS" \
   -e SIGNUPS_VERIFY=true \
@@ -225,6 +225,12 @@ docker run -d --name vaultwarden \
   -v /etc/localtime:/etc/localtime:ro \
   --restart always \
   vaultwarden/server:latest
+then
+    msg_box "Failed to create the Vaultwarden container.
+
+Please report this issue here $ISSUES if you can't solve it yourself."
+    exit 1
+fi
 
 # Add prune command
 add_dockerprune

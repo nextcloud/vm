@@ -472,10 +472,27 @@ do
             continue
         fi
 
+        # Samba has its own list of users with their passwords and can't rename them, so export and import the user
+        unset SMB_FILE
+        if pdbedit -L -u "$user" &>/dev/null
+        then
+            SMB_FILE=$(mktemp) || exit 1
+            trap 'rm -f "$SMB_FILE"' EXIT
+            pdbedit -Lw -u "$user" | sed "s/^$user:/$NEWNAME:/" > "$SMB_FILE"
+            check_command grep -q "^$NEWNAME:.*:LCT-[0-9A-F]*:$" "$SMB_FILE"
+        fi
+
         # Apply it if everything correct
         samba_stop
         check_command usermod -l "$NEWNAME" "$user"
         check_command groupmod -n "$NEWNAME" "$user"
+        if [ -n "$SMB_FILE" ]
+        then
+            check_command pdbedit -i smbpasswd:"$SMB_FILE"
+            check_command pdbedit -x -u "$user"
+            rm -f "$SMB_FILE"
+            unset SMB_FILE
+        fi
         check_command sed -i "/valid users = /s/$user, /$NEWNAME, /" "$SMB_CONF"
         samba_start
 
@@ -498,6 +515,7 @@ do
         # Delete all chosen SMB-user
         samba_stop
         check_command deluser --quiet "$user"
+        pdbedit -x -u "$user"
         check_command sed -i "/valid users = /s/$user, //" "$SMB_CONF"
         samba_start
 

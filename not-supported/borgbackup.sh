@@ -533,7 +533,8 @@ Please don't restart or shutdown your server until then!"
 
         # Prune archives
         inform_user "$ICyan" "Pruning the $DIRECTORY_NAME archives..."
-        if ! borg prune --glob-archives "*_*-NcVM-$DIRECTORY_NAME-directory" "${BORG_PRUNE_OPTS[@]}"
+        # Characters like [ in the name of the directory are not part of the pattern
+        if ! borg prune --glob-archives "????????_??????-NcVM-${DIRECTORY_NAME//[[*?]/[&]}-directory" "${BORG_PRUNE_OPTS[@]}"
         then
             re_rename_snapshot
             send_error_mail "Some errors were reported by the prune $DIRECTORY_NAME command."

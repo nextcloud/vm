@@ -79,8 +79,25 @@ You can not set a value below 30 minutes (1800 seconds).")
     ;;
 esac
 
+# Ask if an open tab counts as well
+if yesno_box_yes "Do you also want to log out browsers where Nextcloud is open, but nobody used it for $COOKIE_LIFETIME seconds?
+If you choose 'Yes', users have to log in again after they closed their browser, because 'Remember me' can't be used together with this."
+then
+    AUTO_LOGOUT=true
+else
+    AUTO_LOGOUT=false
+fi
+
+# Nextcloud can only end a session as long as PHP keeps it. After that, it's the daily cleanup of Nextcloud that counts, hence two days more
+PHP_LIFETIME=$((10#$COOKIE_LIFETIME + 172800))
+check_php
+sed -i "s|^;\?session.gc_maxlifetime.*|session.gc_maxlifetime = $PHP_LIFETIME|" "$PHP_INI"
+check_command systemctl restart php"$PHPVER"-fpm.service
+check_command grep -q "^session.gc_maxlifetime => $PHP_LIFETIME " <(php-fpm"$PHPVER" -i)
+
 # Set the value
-nextcloud_occ config:system:set remember_login_cookie_lifetime --value="$COOKIE_LIFETIME"
-nextcloud_occ config:system:set session_lifetime --value="$COOKIE_LIFETIME"
-nextcloud_occ config:system:set session_keepalive --value="false"
+nextcloud_occ config:system:set remember_login_cookie_lifetime --type=integer --value="$COOKIE_LIFETIME"
+nextcloud_occ config:system:set session_lifetime --type=integer --value="$COOKIE_LIFETIME"
+nextcloud_occ config:system:set session_keepalive --type=boolean --value=false
+nextcloud_occ config:system:set auto_logout --type=boolean --value="$AUTO_LOGOUT"
 msg_box "Cookie Lifetime is now successfully set to $COOKIE_LIFETIME seconds."

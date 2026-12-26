@@ -73,10 +73,16 @@ curl -sS -o /dev/null -w '%{http_code}' https://desec.io/api/v1/domains/"$DEDYN_
 
 ## Reinstall menu BEGIN
 # Check the subdomain exist within the domain
-if [ "$(check_desec_subdomain)" = "404" ]
+DESEC_ANSWER=$(check_desec_subdomain)
+if [ "$DESEC_ANSWER" = "404" ]
 then
     # Ask for installing
     install_popup "$SCRIPT_NAME"
+elif [ "$DESEC_ANSWER" != "200" ]
+then
+    msg_box "deSEC could not be asked for $SUBDOMAIN.$DEDYN_NAME (answer: $DESEC_ANSWER).
+Please check your internet connection, and the token in $SCRIPTS/deSEC/.dedynauth."
+    exit 1
 else
     # Ask for removal or reinstallation
     reinstall_remove_menu "$SCRIPT_NAME"
