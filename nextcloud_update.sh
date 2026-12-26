@@ -247,7 +247,7 @@ REMAKE_INITRD="YES"
 CLEAN="rm src/@PKGNAME@.ko src/*.o || true"
 DKMSCONFIG
         then
-            if [ -d /var/lib/dkms/r8125/"$version" ]
+            if [ /var/lib/dkms/r8125/"$version"/source -ef /usr/src/r8125-"$version" ]
             then
                 dkms remove r8125/"$version" --all
             fi
