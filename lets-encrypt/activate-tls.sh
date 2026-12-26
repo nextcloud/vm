@@ -274,11 +274,9 @@ ${NONO_PORTS[*]}"
                         fi
                         # Test everything
                         check_command bash "$SCRIPTS/test-new-config.sh" "$TLSDOMAIN.conf"
-                        if restart_webserver
-                        then
-                            msg_box "Congrats! You should now be able to access Nextcloud publicly on: https://$TLSDOMAIN:$DEDYNPORT, after you opened port $DEDYNPORT in your firewall."
-                            break
-                        fi
+                        check_command restart_webserver
+                        msg_box "Congrats! You should now be able to access Nextcloud publicly on: https://$TLSDOMAIN:$DEDYNPORT, after you opened port $DEDYNPORT in your firewall."
+                        break
                     fi
                 else
                     msg_box "The port number needs to be between 1024 - 49151, please try again."
@@ -288,10 +286,8 @@ ${NONO_PORTS[*]}"
             if [ -f "$SCRIPTS/test-new-config.sh" ]
             then
                 check_command bash "$SCRIPTS/test-new-config.sh" "$TLSDOMAIN.conf"
-                if restart_webserver
-                then
-                    msg_box "Congrats! You should now be able to access Nextcloud publicly on: https://$TLSDOMAIN after you opened port 443 in your firewall."
-                fi
+                check_command restart_webserver
+                msg_box "Congrats! You should now be able to access Nextcloud publicly on: https://$TLSDOMAIN after you opened port 443 in your firewall."
             fi
         fi
     fi

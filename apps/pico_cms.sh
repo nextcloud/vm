@@ -71,7 +71,7 @@ E.g. 'sites.yourdomain.com' or 'blog.yourdomain.com'")
         if [ -f "$SITES_AVAILABLE/$SUBDOMAIN.conf" ]
         then
             a2dissite "$SUBDOMAIN".conf
-            restart_webserver
+            check_command restart_webserver
             rm -f "$SITES_AVAILABLE/$SUBDOMAIN.conf"
         fi
         # Remove trusted domain
@@ -92,15 +92,16 @@ install_and_enable_app cms_pico
 # Add Apache config
 sudo a2enmod proxy
 sudo a2enmod proxy_http
-cat << APACHE_PUSH_CONF > /tmp/apache.conf
+PICO_CONF="$(mktemp)" || exit 1
+cat << APACHE_PUSH_CONF > "$PICO_CONF"
     #Pico-CMS-start - Please don't remove or change this line
     ProxyPass /sites/ https://$NCDOMAIN/index.php/apps/cms_pico/pico_proxy/
     ProxyPassReverse /sites/ https://$NCDOMAIN/index.php/apps/cms_pico/pico_proxy/
     SSLProxyEngine on
     #Pico-CMS-end - Please don't remove or change this line"
 APACHE_PUSH_CONF
-sed -i '/<VirtualHost \*:443>/r /tmp/apache.conf' "$SITES_AVAILABLE/$NCDOMAIN.conf"
-rm -f /tmp/apache.conf
+sed -i "/<VirtualHost \*:443>/r $PICO_CONF" "$SITES_AVAILABLE/$NCDOMAIN.conf"
+rm -f "$PICO_CONF"
 if ! systemctl restart apache2
 then
     msg_box "Failed to restart apache2. Will restore the old NCDOMAIN config now."
@@ -293,7 +294,7 @@ if generate_cert "$SUBDOMAIN"
 then
     print_text_in_color "$IGreen" "Certs are generated!"
     a2ensite "$SUBDOMAIN.conf"
-    restart_webserver
+    check_command restart_webserver
 else
     exit 1
 fi

@@ -10,6 +10,9 @@ jobs:
   shellcheck:
     name: Shellcheck testing
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
     steps:
       - uses: actions/checkout@v7.0.1
       - name: shellcheck
@@ -23,6 +26,9 @@ jobs:
   misspell:
     name: Check spelling
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: write
     steps:
       - name: spelling or typos
         uses: actions/checkout@v7.0.1

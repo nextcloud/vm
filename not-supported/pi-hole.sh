@@ -55,7 +55,7 @@ else
     then
         a2dissite pihole.conf &>/dev/null
         rm -f "$SITES_AVAILABLE/pihole.conf"
-        restart_webserver
+        check_command restart_webserver
     fi
     # Delete firewall entries
     ufw delete allow "$PIHOLE_PROXY_PORT/tcp" &>/dev/null

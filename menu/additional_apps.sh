@@ -53,9 +53,7 @@ $CHECKLIST_GUIDE\n\n$RUN_LATER_GUIDE" "$WT_HEIGHT" "$WT_WIDTH" 4 \
 "FullTextSearch" "(Search for text inside documents [6GB RAM])" OFF \
 "BPYTOP" "(Real-time server monitoring in CLI)" OFF \
 "ClamAV" "(Antivirus for Nextcloud and files)" OFF \
-"Midnight Commander" "(CLI file manager)" OFF \
-"Pico CMS" "(Lightweight CMS integration in Nextcloud)" OFF \
-"Whiteboard" "(Whiteboard for Nextcloud)" OFF 3>&1 1>&2 2>&3)
+"Midnight Commander" "(CLI file manager)" OFF 3>&1 1>&2 2>&3)
 
 case "$choice" in
     *"Documentserver"*)
@@ -94,10 +92,6 @@ case "$choice" in
         print_text_in_color "$ICyan" "Downloading the FullTextSearch script..."
         run_script APP fulltextsearch
     ;;&
-    *"Pico CMS"*)
-        print_text_in_color "$ICyan" "Downloading the Pico CMS script..."
-        run_script APP pico_cms
-    ;;&
     *"Imaginary"*)
         print_text_in_color "$ICyan" "Downloading the Imaginary script..."
         run_script APP imaginary
@@ -124,10 +118,6 @@ to finish the setup once this script is done." "$SUBTITLE"
     *"Webmin"*)
         print_text_in_color "$ICyan" "Downloading the Webmin script..."
         run_script APP webmin
-    ;;&
-    *"Whiteboard"*)
-        print_text_in_color "$ICyan" "Downloading the Whiteboard script..."
-        run_script APP whiteboard
     ;;&
     *"Recognize"*)
         print_text_in_color "$ICyan" "Downloading the Recognize script..."

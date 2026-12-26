@@ -128,15 +128,16 @@ systemctl enable notify_push
 sudo a2enmod proxy
 sudo a2enmod proxy_http
 sudo a2enmod proxy_wstunnel
-cat << APACHE_PUSH_CONF > /tmp/apache.conf
+PUSH_CONF="$(mktemp)"
+cat << APACHE_PUSH_CONF > "$PUSH_CONF"
     #Notify-push-start - Please don't remove or change this line
     ProxyPass /push/ws ws://localhost:7867/ws
     ProxyPass /push/ http://localhost:7867/
     ProxyPassReverse /push/ http://localhost:7867/
     #Notify-push-end - Please don't remove or change this line"
 APACHE_PUSH_CONF
-sed -i '/<VirtualHost \*:443>/r /tmp/apache.conf' "$SITES_AVAILABLE/$NCDOMAIN.conf"
-rm -f /tmp/apache.conf
+sed -i "/<VirtualHost \*:443>/r $PUSH_CONF" "$SITES_AVAILABLE/$NCDOMAIN.conf"
+rm -f "$PUSH_CONF"
 if ! systemctl restart apache2
 then
     msg_box "Failed to restart apache2. Will restore the old NCDOMAIN config now."

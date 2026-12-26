@@ -33,13 +33,13 @@ fi
 
 if [ "${1}" = "minor" ]
 then
-    echo "$((NCMAJOR-1))" > /tmp/minor.version
+    echo "$((NCMAJOR-1))" > /run/minor.version
 elif [ "${1}" = "beta" ]
 then
-    echo "beta" > /tmp/prerelease.version
+    echo "beta" > /run/prerelease.version
 elif [[ "${1}" == *"rc"* ]]
 then
-    echo "${1}" > /tmp/prerelease.version
+    echo "${1}" > /run/prerelease.version
 fi
 
 # Delete, download, run

@@ -507,7 +507,7 @@ Please don't restart or shutdown your server until then!"
             continue
         fi
         DIRECTORY="${directory%%/}"
-        DIRECTORY_NAME=$(echo "$DIRECTORY" | sed 's|^/||;s|/|-|;s| |_|')
+        DIRECTORY_NAME=$(echo "$DIRECTORY" | sed 's|^/||;s|/|-|;s|/|--|g;s| |_|')
 
         # Wait for the drive to spin up (else it is possible that some subdirectories are not backed up)
         inform_user "$ICyan" "Waiting 15s for the $DIRECTORY_NAME directory..."

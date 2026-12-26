@@ -34,13 +34,13 @@ sudo modprobe kvm_amd nested=1
 ## VM Setup
 `vagrant up` will install everything
 
-Go to [https://localhost:8080/](https://localhost:8080/) and access Nextcloud with credentials `ncadmin / nextcloud`
+Go to [https://localhost:8081/](https://localhost:8081/) and access Nextcloud with credentials `ncadmin / nextcloud`
 
 # Information
-- `VagrantFile` contains instructions to run an inline script: `install.sh`
+- `Vagrantfile` contains instructions to run an inline script: `install.sh`
 - `install.sh` does the following
     - Clones https://github.com/nextcloud/vm
-    - Runs `yes no | sudo bash nextcloud_install_production.sh` which uses the default values for each prompt
+    - Runs `sudo bash nextcloud_install_production.sh --provisioning` which uses the default values for each prompt
 
 See https://raw.githubusercontent.com/nextcloud/vm/main/lib.sh for default values.
 

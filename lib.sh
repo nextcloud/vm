@@ -17,8 +17,6 @@ NCPATH="$HTML"/nextcloud
 POOLNAME=ncdata
 NCDATA=/mnt/"$POOLNAME"
 SNAPDIR=/var/snap/spreedme
-GPGDIR=/tmp/gpg
-SHA256_DIR=/tmp/sha256
 BACKUP=/mnt/NCBACKUP
 NC_APPS_PATH=$NCPATH/apps
 VMLOGS=/var/log/nextcloud
@@ -40,7 +38,6 @@ DISTRO=$(lsb_release -sr)
 CODENAME=$(lsb_release -sc)
 KEYBOARD_LAYOUT=$(localectl status | grep "Layout" | awk '{print $3}')
 # Hypervisor
-###  TODO ### HYPERVISOR=$(dmesg --notime | grep -i hypervisor | cut -d ':' -f2 | head -1 | tr -d ' ')
 SYSVENDOR=$(cat /sys/devices/virtual/dmi/id/sys_vendor)
 # Network
 IFACE=$(ip r | grep "default via" | awk '{print $5}')
@@ -98,7 +95,6 @@ DESEC="$GITHUB_REPO/addons/deSEC"
 MENU="$GITHUB_REPO/menu"
 DISK="$GITHUB_REPO/disk"
 NETWORK="$GITHUB_REPO/network"
-VAGRANT_DIR="$GITHUB_REPO/vagrant"
 NOT_SUPPORTED_FOLDER="$GITHUB_REPO/not-supported"
 NCREPO="https://download.nextcloud.com/server/releases"
 ISSUES="https://github.com/nextcloud/vm/issues"
@@ -111,6 +107,7 @@ ROOT_PROFILE="/root/.bash_profile"
 # User for Bitwarden
 BITWARDEN_USER=bitwarden
 BITWARDEN_HOME=/home/"$BITWARDEN_USER"
+BITWARDEN_REPO="https://raw.githubusercontent.com/bitwarden/self-host/main"
 # Database
 SHUF=$(shuf -i 25-29 -n 1)
 PGDB_USER=nextcloud_db_user
@@ -133,6 +130,8 @@ nc_update() {
     then
         CURRENTVERSION=$(grep "OC_VersionString" "$NCPATH"/version.php 2>/dev/null | awk -F "'" '{print $2}')
     fi
+    # A version only has digits and dots
+    CURRENTVERSION="${CURRENTVERSION%%[!0-9.]*}"
     NCVERSION=$(curl -s -m 900 $NCREPO/ | sed --silent 's/.*href="nextcloud-\([^"]\+\).zip.asc".*/\1/p' | sort --version-sort | tail -1)
     STABLEVERSION="nextcloud-$NCVERSION"
     NCMAJOR="${NCVERSION%%.*}"
@@ -184,22 +183,10 @@ ADMINNEO_CONF_PLUGIN="$ADMINNEODIR/extra_plugins.php"
 LEGACY_ADMINER_CONF="$SITES_AVAILABLE/adminer.conf"
 LEGACY_ADMINER_CONF_ENABLED="/etc/apache2/sites-enabled/adminer.conf"
 LEGACY_ADMINERDIR=/usr/share/adminer
-# Get latest AdminNeo version dynamically from GitHub releases
+# Get the latest AdminNeo version from GitHub, fails without an answer
 get_adminneo_version() {
-    local version
-    version=$(curl -s -m 30 "https://api.github.com/repos/adminneo-org/adminneo/releases/latest" | grep -oP '"tag_name":\s*"v\K[^"]+')
-    
-    # Validate version format (X.X.X)
-    if echo "$version" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'
-    then
-        echo "$version"
-    else
-        # Fallback to known stable version
-        echo "5.1.1"
-    fi
+    curl -s -m 30 "https://api.github.com/repos/adminneo-org/adminneo/releases/latest" | grep -oP '"tag_name":\s*"v\K[0-9]+\.[0-9]+\.[0-9]+(?=")'
 }
-ADMINNEO_VERSION=$(get_adminneo_version)
-ADMINNEO_DOWNLOAD_URL="https://www.adminneo.org/files/${ADMINNEO_VERSION}/pgsql_en_default/adminneo-${ADMINNEO_VERSION}.php"
 # Redis
 REDIS_CONF=/etc/redis/redis.conf
 REDIS_SOCK=/var/run/redis/redis-server.sock
@@ -225,11 +212,7 @@ fulltextsearch_install() {
     if ! echo "$FULLTEXTSEARCH_IMAGE_NAME_LATEST_TAG" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'
     then
         print_text_in_color "$IRed" "Failed to detect ElasticSearch version. Got: '$FULLTEXTSEARCH_IMAGE_NAME_LATEST_TAG'"
-        print_text_in_color "$ICyan" "Falling back to known stable version..."
-        FULLTEXTSEARCH_IMAGE_NAME_LATEST_TAG="8.16.1"
     fi    
-    # Legacy, changed 2023-09-21
-    DOCKER_IMAGE_NAME=es01
     # Legacy, not used at all
     RORDIR=/opt/es/
     OPNSDIR=/opt/opensearch
@@ -272,9 +255,8 @@ appapi_install() {
         DAEMON_LIST=""
     fi
     # Get list of all External Apps
-    EXAPPS_LIST=$(nextcloud_occ app_api:app:list 2>/dev/null | grep -E "^\s*-\s" | sed 's/^\s*-\s*//' || true)
+    EXAPPS_LIST=$(nextcloud_occ app_api:app:list 2>/dev/null | grep " (.*): " | cut -d ' ' -f1 || true)
     # AppAPI test application URLs
-    TEST_APPS=("test-deploy" "app-skeleton-python")
     TEST_APP_URLS=(
         "https://raw.githubusercontent.com/nextcloud/test-deploy/main/appinfo/info.xml"
         "https://raw.githubusercontent.com/nextcloud/app-skeleton-python/main/appinfo/info.xml"
@@ -292,29 +274,6 @@ cleanup_test_app() {
         docker stop "nc_app_${app_id}" 2>/dev/null || true
         docker rm -f "nc_app_${app_id}" 2>/dev/null || true
     fi
-}
-
-# Function to register daemon for AppAPI
-register_daemon() {
-    local daemon_name="$1"
-    local daemon_label="$2"
-    shift 2
-    local extra_args=("$@")
-    
-    print_text_in_color "$ICyan" "Registering $daemon_label Deploy Daemon..."
-    if ! nextcloud_occ app_api:daemon:register \
-        "$daemon_name" \
-        "$daemon_label" \
-        "docker-install" \
-        "http" \
-        "${extra_args[@]}"
-    then
-        msg_box "Failed to register $daemon_label Deploy Daemon.
-
-Please check Nextcloud logs for details."
-        return 1
-    fi
-    return 0
 }
 
 ## FUNCTIONS
@@ -523,6 +482,9 @@ download_geoip_mmdb() {
     if ! curl -sfL https://ipinfo.io/data/free/country.mmdb?token="$x8v8GyVQg2UejdPh" -o "$GEOBLOCK_DIR"/IPInfo-Country.mmdb.new
     then
         print_text_in_color "$IRed" "Failed downloading GeoIP database from IPInfo, trying plan B..."
+        # Docker first, so that the file below only exists while it is needed
+        install_docker
+        MAXMIND_ENV="$(mktemp)" || return 1
         export MwKfcYATm43NMT
         export i9HL69SLnp4ymy
         {
@@ -532,21 +494,22 @@ download_geoip_mmdb() {
         echo "GEOIPUPDATE_FREQUENCY=0"
         echo "GEOIPUPDATE_PRESERVE_FILE_TIMES=1"
         echo "GEOIPUPDATE_VERBOSE=1"
-        } > /tmp/dockerenv
+        } > "$MAXMIND_ENV"
         unset MwKfcYATm43NMT
         unset i9HL69SLnp4ymy
-        install_docker
-        if docker run --name maxmind --env-file /tmp/dockerenv -v "$GEOBLOCK_DIR":"$GEOBLOCK_DIR" ghcr.io/maxmind/geoipupdate
+        if docker run --name maxmind --env-file "$MAXMIND_ENV" -v "$GEOBLOCK_DIR":"$GEOBLOCK_DIR" ghcr.io/maxmind/geoipupdate
         then
             docker rm -f maxmind
-            rm -f /tmp/dockerenv
+            rm -f "$MAXMIND_ENV"
             # Since only one mmdb file can exist at the same time due to Apache "if" confitions, remove IPInfos config
             rm -f "$GEOBLOCK_DIR"/IPInfo-Country.mmdb
             print_text_in_color "$IGreen" "Maxmind GeoIP database downloaded!"
         else
             docker rm -f maxmind
-            rm -f /tmp/dockerenv
+            rm -f "$MAXMIND_ENV"
             print_text_in_color "$IRed" "Rate limit for Maxmind GeoIP database reached! Can't continue from here, please report this to $ISSUES"
+            unset x8v8GyVQg2UejdPh
+            return 1
         fi
     else
         # Apache has the old file mapped into memory, so it has to be replaced and not overwritten
@@ -691,6 +654,18 @@ then
 fi
 }
 
+# Write to a temporary folder first, so that the old file stays when the command fails
+# 1 = path that the file should end up in
+# 2 = command that writes the new file, it gets the path to write to as its last argument
+replace_file() {
+local tmp result
+tmp=$(mktemp -d -p "${1%/*}") || return 1
+"${@:2}" "$tmp"/new && mv -T "$tmp"/new "$1"
+result=$?
+rm -rf "$tmp"
+return "$result"
+}
+
 # A function to fetch a file with curl to a directory
 # Falls back to local backup if download fails
 # 1 = https://example.com
@@ -701,16 +676,15 @@ if [ ! -d "$3" ]
 then
     mkdir -p "$3"
 fi
-    rm -f "$3"/"$2"
     if [ -n "$download_script_function_in_use" ]
     then
-        if ! curl -sfL --max-time 10 --connect-timeout 5 "$1"/"$2" -o "$3"/"$2"
+        if ! replace_file "$3"/"$2" curl -sfL --max-time 10 --connect-timeout 5 "$1"/"$2" -o
         then
             # Try Statically.io CDN if this is a GitHub URL
             if [[ "$1" == *"raw.githubusercontent.com"* ]]
             then
                 local cdn_url="${1/raw.githubusercontent.com/cdn.statically.io\/gh}"
-                if curl -sfL --max-time 10 --connect-timeout 5 "$cdn_url"/"$2" -o "$3"/"$2"
+                if replace_file "$3"/"$2" curl -sfL --max-time 10 --connect-timeout 5 "$cdn_url"/"$2" -o
                 then
                     print_text_in_color "$IGreen" "✓ Used Statically.io CDN"
                     return 0
@@ -729,7 +703,7 @@ fi
                 if [[ "$1" == *"raw.githubusercontent.com"* ]]
                 then
                     local cdn_url="${1/raw.githubusercontent.com/cdn.statically.io\/gh}"
-                    if curl -sfL --max-time 10 --connect-timeout 5 "$cdn_url"/"$2" -o "$3"/"$2"
+                    if replace_file "$3"/"$2" curl -sfL --max-time 10 --connect-timeout 5 "$cdn_url"/"$2" -o
                     then
                         print_text_in_color "$IGreen" "✓ Used Statically.io CDN"
                         break
@@ -749,7 +723,7 @@ fi
                     fi
                 fi
             fi
-            if ! curl -sfL --max-time 10 --connect-timeout 5 "$1"/"$2" -o "$3"/"$2"
+            if ! replace_file "$3"/"$2" curl -sfL --max-time 10 --connect-timeout 5 "$1"/"$2" -o
             then
                 msg_box "We just tried to fetch '$1/$2', but it seems like the server for the download isn't reachable, or that a temporary error occurred. We will now try again.
 Please report this issue to $ISSUES"
@@ -764,7 +738,7 @@ Please report this issue to $ISSUES"
 }
 
 start_if_stopped() {
-if ! pgrep "$1"
+if ! systemctl is-active --quiet "$1".service
 then
     print_text_in_color "$ICyan" "Starting $1..."
     systemctl start "$1".service
@@ -864,7 +838,7 @@ then
     print_text_in_color "$ICyan" "All PHP-INI values were set back to default values as the value for pm.max_children ($PHP_FPM_MAX_CHILDREN) was lower than the sum of all the current values ($CURRENT_SUM)"
     print_text_in_color "$ICyan" "Please run this again to set optimal values"
 fi
-restart_webserver
+check_command restart_webserver
 }
 
 # Compatibility with older VMs
@@ -873,17 +847,6 @@ calculate_max_children() {
 }
 
 test_connection() {
-version(){
-    local h t v
-
-    [[ $2 = "$1" || $2 = "$3" ]] && return 0
-
-    v=$(printf '%s\n' "$@" | sort -V)
-    h=$(head -n1 <<<"$v")
-    t=$(tail -n1 <<<"$v")
-
-    [[ $2 != "$h" && $2 != "$t" ]]
-}
 if ! version "$SUPPORTED_VERSION_MIN" "$DISTRO" "$SUPPORTED_VERSION_MAX"
 then
     print_text_in_color "$IRed" "Your current Ubuntu version is $DISTRO but must be between \
@@ -1010,7 +973,7 @@ restart_webserver() {
 # https://github.com/nextcloud/vm/issues/2358
 sleep 2
 print_text_in_color "$ICyan" "Restarting Apache2 and PHP-FPM..."
-check_command systemctl restart apache2.service
+systemctl restart apache2.service || return 1
 check_php
 if is_this_installed php"$PHPVER"-fpm
 then
@@ -1092,12 +1055,9 @@ is_desec_installed() {
 # Check if deSEC is installed and add the needed variables if yes
 if [ -f "$SCRIPTS"/deSEC/.dedynauth ]
 then
-    if [ -f /etc/ddclient.conf ]
-    then
-        DEDYN_TOKEN=$(grep DEDYN_TOKEN "$SCRIPTS"/deSEC/.dedynauth | cut -d '=' -f2)
-        DEDYN_NAME=$(grep DEDYN_NAME "$SCRIPTS"/deSEC/.dedynauth | cut -d '=' -f2)
-        return 0
-    fi
+    DEDYN_TOKEN=$(grep DEDYN_TOKEN "$SCRIPTS"/deSEC/.dedynauth | cut -d '=' -f2)
+    DEDYN_NAME=$(grep DEDYN_NAME "$SCRIPTS"/deSEC/.dedynauth | cut -d '=' -f2)
+    return 0
 else
         msg_box "It seems like deSEC isn't configured on this server.
 Please run 'sudo bash $SCRIPTS/menu.sh --> Server Configuration --> deSEC' to configure it."
@@ -1139,7 +1099,7 @@ ${NONO_PORTS[*]}"
                     if ! grep -q "Listen $DEDYNPORT" /etc/apache2/ports.conf
                     then
                         echo "Listen $DEDYNPORT" >> /etc/apache2/ports.conf
-                        restart_webserver
+                        check_command restart_webserver
                     fi
                     break
                 fi
@@ -1148,6 +1108,9 @@ ${NONO_PORTS[*]}"
             fi
         done
     fi
+else
+    msg_box "Sorry, but the TLS certificate for $1 could not be generated. Please check the output above."
+    return 1
 fi
 }
 
@@ -1174,7 +1137,7 @@ then
 fi
 
 # Restart webserver services
-restart_webserver
+check_command restart_webserver
 }
 
 # Check if port is open # check_open_port 443 domain.example.com
@@ -1305,12 +1268,6 @@ fi
 install_if_not() {
 if ! dpkg-query -W -f='${Status}' "${1}" | grep -q "ok installed"
 then
-    # https://askubuntu.com/questions/1235914/hash-sum-mismatch-error-due-to-identical-sha1-and-md5-but-different-sha256#1242739
-    #if ! -f /etc/gcrypt/hwf.deny ]
-    #then
-    #    mkdir -p /etc/gcrypt
-    #    echo all > /etc/gcrypt/hwf.deny
-    #fi
     apt-get update -q4 & spinner_loading && RUNLEVEL=1 apt-get install "${1}" -y
 fi
 }
@@ -1422,17 +1379,6 @@ nextcloud_occ_no_check "$@";
 }
 
 network_ok() {
-version(){
-    local h t v
-
-    [[ $2 = "$1" || $2 = "$3" ]] && return 0
-
-    v=$(printf '%s\n' "$@" | sort -V)
-    h=$(head -n1 <<<"$v")
-    t=$(tail -n1 <<<"$v")
-
-    [[ $2 != "$h" && $2 != "$t" ]]
-}
 if version "$SUPPORTED_VERSION_MIN" "$DISTRO" "$SUPPORTED_VERSION_MAX"
 then
     print_text_in_color "$ICyan" "Testing if network is OK..."
@@ -1576,9 +1522,10 @@ else
 fi
 # Checksum of the downloaded file
 print_text_in_color "$ICyan" "Checking SHA256 checksum..."
-mkdir -p "$SHA256_DIR"
+SHA256_DIR="$(mktemp -d)" || exit 1
 curl_to_dir "$NCREPO" "$STABLEVERSION.tar.bz2.sha256" "$SHA256_DIR"
 SHA256SUM="$(tail "$SHA256_DIR"/"$STABLEVERSION".tar.bz2.sha256 | awk '{print$1}' | head -1)"
+rm -r "$SHA256_DIR"
 if ! echo "$SHA256SUM" "$STABLEVERSION.tar.bz2" | sha256sum -c
 then
     msg_box "The SHA256 checksums of $STABLEVERSION.tar.bz2 didn't match, please try again."
@@ -1587,12 +1534,11 @@ fi
 # integrity of the downloaded file
 print_text_in_color "$ICyan" "Checking GPG integrity..."
 install_if_not gnupg
-mkdir -p "$GPGDIR"
+GPGDIR="$(mktemp -d)" || exit 1
 curl_to_dir "$NCREPO" "$STABLEVERSION.tar.bz2.asc" "$GPGDIR"
 chmod -R 600 "$GPGDIR"
 gpg --keyserver hkp://keyserver.ubuntu.com --recv-keys "$OpenPGP_fingerprint"
 gpg --verify "$GPGDIR/$STABLEVERSION.tar.bz2.asc" "$HTML/$STABLEVERSION.tar.bz2"
-rm -r "$SHA256_DIR"
 rm -r "$GPGDIR"
 rm -f releases
 }
@@ -1602,40 +1548,41 @@ rm -f releases
 # Use it for functions like download_static_script
 download_script() {
     download_script_function_in_use=yes
-    rm -f "${SCRIPTS}/${2}.sh" "${SCRIPTS}/${2}.php" "${SCRIPTS}/${2}.py"
-    if ! { curl_to_dir "${!1}" "${2}.sh" "$SCRIPTS" || curl_to_dir "${!1}" "${2}.php" "$SCRIPTS" || curl_to_dir "${!1}" "${2}.py" "$SCRIPTS"; }
-    then
-        print_text_in_color "$IRed" "Downloading ${2} failed"
-        sleep 2
-        msg_box "Script failed to download. Please run: \
-'sudo curl -sLO ${!1}/${2}.sh|php|py' and try again.
+    local url="${!1}"
+    for SCRIPT_TYPE in sh php py
+    do
+        if curl_to_dir "$url" "${2}.$SCRIPT_TYPE" "$SCRIPTS"
+        then
+            return 0
+        fi
+    done
+    print_text_in_color "$IRed" "Downloading ${2} failed"
+    sleep 2
+    msg_box "The script ${2} could not be downloaded from $url. Please check your internet connection and try again.
 
 If it still fails, please report this issue to: $ISSUES."
-        exit 1
-    fi
+    exit 1
 }
 
 # call like: run_script folder_variable name_of_script
 # e.g. run_script MENU additional_apps
 # Use it for functions like run_script STATIC
 run_script() {
-    rm -f "${SCRIPTS}/${2}.sh" "${SCRIPTS}/${2}.php" "${SCRIPTS}/${2}.py"
     if download_script "${1}" "${2}"
     then
-        if [ -f "${SCRIPTS}/${2}".sh ]
-        then
-            bash "${SCRIPTS}/${2}.sh"
-            rm -f "${SCRIPTS}/${2}.sh"
-        elif [ -f "${SCRIPTS}/${2}".php ]
-        then
-            php "${SCRIPTS}/${2}.php"
-            rm -f "${SCRIPTS}/${2}.php"
-        elif [ -f "${SCRIPTS}/${2}".py ]
-        then
-            install_if_not python3
-            python3 "${SCRIPTS}/${2}.py"
-            rm -f "${SCRIPTS}/${2}.py"
-        fi
+        case "$SCRIPT_TYPE" in
+            sh)
+                bash "${SCRIPTS}/${2}.sh"
+            ;;
+            php)
+                php "${SCRIPTS}/${2}.php"
+            ;;
+            py)
+                install_if_not python3
+                python3 "${SCRIPTS}/${2}.py"
+            ;;
+        esac
+        rm -f "${SCRIPTS}/${2}.$SCRIPT_TYPE"
     else
         print_text_in_color "$IRed" "Running ${2} failed"
         sleep 2
@@ -1737,18 +1684,6 @@ Press [OK] to continue the update, or press [CTRL+C] to abort.
 If you are using Nextcloud $1 and later and still see this message,
 or experience other issues then please report this to $ISSUES"
 
-    # Download the latest updater
-#    cd $NCPATH
-#    curl sLO https://github.com/nextcloud/updater/archive/main.zip
-#    install_if_not unzip
-#    unzip -q master.zip
-#    rm master.zip*
-#    rm updater/ -R
-#    mv updater-master/ updater/
-#    download_script STATIC setup_secure_permissions_nextcloud -P $SCRIPTS
-#    bash $SECURE
-#    cd
-
     # Do the upgrade
     chown -R www-data:www-data "$NCPATH"
     rm -rf "$NCPATH"/assets
@@ -1825,7 +1760,7 @@ remove_collabora_docker() {
     if [ -f "$SITES_AVAILABLE/$SUBDOMAIN.conf" ]
     then
         a2dissite "$SUBDOMAIN".conf
-        restart_webserver
+        check_command restart_webserver
         rm -f "$SITES_AVAILABLE/$SUBDOMAIN.conf"
     fi
     # Disable RichDocuments (Collabora App) if activated
@@ -1858,7 +1793,7 @@ remove_eurooffice_docker() {
     if [ -f "$SITES_AVAILABLE/$SUBDOMAIN.conf" ]
     then
         a2dissite "$SUBDOMAIN".conf
-        restart_webserver
+        check_command restart_webserver
         rm -f "$SITES_AVAILABLE/$SUBDOMAIN.conf"
     fi
     # Disable eurooffice if activated
@@ -2108,14 +2043,16 @@ then
 fi
 if [[ "$CURRENTVERSION" = "$3" ]]
 then
-    curl_to_dir "https://patch-diff.githubusercontent.com/raw/nextcloud/${2}/pull" "${1}.patch" "/tmp"
+    PATCH_DIR="$(mktemp -d)" || return 1
+    curl_to_dir "https://patch-diff.githubusercontent.com/raw/nextcloud/${2}/pull" "${1}.patch" "$PATCH_DIR"
     install_if_not git
     cd "${4}"
-    if git apply --check /tmp/"${1}".patch >/dev/null 2>&1
+    if git apply --check "$PATCH_DIR/${1}.patch" >/dev/null 2>&1
     then
         print_text_in_color "$IGreen" "Applying patch https://github.com/nextcloud/${2}/pull/${1} ..."
-        git apply /tmp/"${1}".patch
+        git apply "$PATCH_DIR/${1}.patch"
     fi
+    rm -r "$PATCH_DIR"
 fi
 }
 
@@ -2279,6 +2216,29 @@ zpool_disk_is_named_by_uuid() {
 [ "$(zpool list -vHP "$POOLNAME" 2>/dev/null | awk 'NR>1 {print $1}')" = "/dev/disk/by-uuid/$(zpool get -H -o value guid "$POOLNAME" 2>/dev/null)" ]
 }
 
+# List the disks that nothing uses. wipefs opens a disk exclusively, so it fails when the disk or anything
+# on it is mounted, used as swap, or part of an active LVM, RAID or ZFS. With -n it doesn't write.
+get_unused_disks() {
+    local disk
+    for disk in $(lsblk -dno NAME,TYPE -e 1,2,7,11 | awk '$2 == "disk" {print $1}' | grep -v "mmcblk.*boot")
+    do
+        if wipefs -a -n "/dev/$disk" >/dev/null 2>&1
+        then
+            echo "$disk"
+        fi
+    done
+}
+
+# The list of what is on the disk can be longer than the box, so it needs a scrollbar
+ask_to_format() {
+    whiptail --title "$TITLE" --scrolltext --defaultno --yesno "Do you want to format $1?
+
+*** WARNING: ALL YOUR DATA WILL BE ERASED! ***
+
+Press Tab and then the arrow keys to see the whole list:
+$(lsblk -o NAME,SIZE,FSTYPE,LABEL,MODEL "$1")" "$WT_HEIGHT" "$WT_WIDTH" 3>&1 1>&2 2>&3
+}
+
 zpool_import_if_missing() {
 # ZFS needs to be installed
 if ! is_this_installed zfsutils-linux
@@ -2427,13 +2387,6 @@ add_trusted_key_and_repo() {
         curl -sL "$2"/"$1" | tee -a /etc/apt/keyrings/"$1"
         echo "deb [signed-by=/etc/apt/keyrings/$1] $3 $4" > "/etc/apt/sources.list.d/$5"
         apt-get update -q4 & spinner_loading
-    elif version 20.04 "$DISTRO" 20.04.10
-    then
-        # Legacy way with apt-key
-        print_text_in_color "$ICyan" "Adding trusted key with apt-key..."
-        curl -sL "$2"/"$1" | apt-key add -
-        echo "deb $3 $4" > "/etc/apt/sources.list.d/$5"
-        apt-get update -q4 & spinner_loading
     fi
 }
 
@@ -2521,8 +2474,7 @@ try_local_backup() {
     if [ -f "$local_file" ]
     then
         print_text_in_color "$IYellow" "⚠ GitHub unavailable, using local backup: $file"
-        cp "$local_file" "$dest_dir/$file"
-        return 0
+        replace_file "$dest_dir/$file" cp "$local_file"
     else
         return 1
     fi

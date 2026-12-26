@@ -50,16 +50,12 @@ then
 else
     echo "Let's Encrypt SUCCESS!--$(date +%Y-%m-%d_%H:%M)" >> /var/log/letsencrypt/cronjob.log
 fi
-# Check if service is running
-if ! pgrep apache2 > /dev/null
+# Start Apache if it isn't running
+if ! systemctl start apache2.service
 then
-    systemctl start apache2.service
-    if ! pgrep apache2 > /dev/null
-    then
-        # shellcheck source=lib.sh
-        source /var/scripts/fetch_lib.sh
-        notify_admin_gui "Could not start Apache!" "Please report this to $ISSUES!"
-    fi
+    # shellcheck source=lib.sh
+    source /var/scripts/fetch_lib.sh
+    notify_admin_gui "Could not start Apache!" "Please report this to $ISSUES!"
 fi
 CRONTAB
 # Make letsencryptrenew.sh executable
@@ -79,7 +75,7 @@ else
     a2ensite "$TLS_CONF"
     a2ensite "$HTTP_CONF"
     a2ensite 000-default.conf
-    restart_webserver
+    check_command restart_webserver
     msg_box "Couldn't load new config, reverted to old settings. Self-signed TLS is OK!"
     exit 1
 fi

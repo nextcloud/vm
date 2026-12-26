@@ -342,16 +342,8 @@ then
 fi
 
 # Set secure permissions
-if [ ! -f "$SECURE" ]
-then
-    mkdir -p "$SCRIPTS"
-    download_script STATIC setup_secure_permissions_nextcloud
-    chmod +x "$SECURE"
-else
-    rm "$SECURE"
-    download_script STATIC setup_secure_permissions_nextcloud
-    chmod +x "$SECURE"
-fi
+download_script STATIC setup_secure_permissions_nextcloud
+chmod +x "$SECURE"
 
 # Root writes logs to $VMLOGS too, so it must not be owned by www-data
 if [ "$(stat -c %U "$VMLOGS")" != "root" ]
@@ -438,7 +430,7 @@ then
         # Just make sure that MPM_EVENT is default
         a2dismod mpm_prefork
         a2enmod mpm_event
-        restart_webserver
+        check_command restart_webserver
     fi
 fi
 
@@ -616,7 +608,8 @@ then
             then
                 sed -i "\|extension=inotify.so|d" "$PHP_INI"
             fi
-            yes no | pecl upgrade inotify
+            PECL_DIR="$(mktemp -d)" && yes no | TMPDIR="$PECL_DIR" pecl upgrade inotify
+            rm -rf "$PECL_DIR"
             if [ ! -f "$PHP_MODS_DIR"/inotify.ini ]
             then
                 touch "$PHP_MODS_DIR"/inotify.ini
@@ -635,10 +628,12 @@ fi
 if [ -d "$ADMINNEODIR" ]
 then
     print_text_in_color "$ICyan" "Updating AdminNeo..."
-    rm -f "$ADMINNEODIR"/latest.php "$ADMINNEODIR"/adminneo-pgsql.php
-
-    if curl_to_dir "https://www.adminneo.org/files/${ADMINNEO_VERSION}/pgsql_en_default/" "adminneo-${ADMINNEO_VERSION}.php" "$ADMINNEODIR"
+    if ! ADMINNEO_VERSION=$(get_adminneo_version)
     then
+        print_text_in_color "$IRed" "Could not get the latest version of AdminNeo from GitHub, keeping the installed version"
+    elif curl_to_dir "https://www.adminneo.org/files/${ADMINNEO_VERSION}/pgsql_en_default" "adminneo-${ADMINNEO_VERSION}.php" "$ADMINNEODIR"
+    then
+        rm -f "$ADMINNEODIR"/latest.php "$ADMINNEODIR"/adminneo-pgsql.php
         if [ -f "$ADMINNEODIR/adminneo-${ADMINNEO_VERSION}.php" ]
         then
             mv "$ADMINNEODIR/adminneo-${ADMINNEO_VERSION}.php" "$ADMINNEODIR/adminneo.php"
@@ -649,7 +644,7 @@ then
             print_text_in_color "$IRed" "AdminNeo download completed but expected files were not found."
         fi
     else
-        print_text_in_color "$IRed" "Failed to update AdminNeo from $ADMINNEO_DOWNLOAD_URL"
+        print_text_in_color "$IRed" "Failed to update AdminNeo to version ${ADMINNEO_VERSION}"
     fi
 fi
 
@@ -678,7 +673,7 @@ then
 "We have updated GeoBlock to a new version which isn't compatible with the old one.
 Please reinstall with the menu script to get the latest version.
 
-sudo bash /ar/scripts/menu.sh --> Server Configuration --> GeoBlock"
+sudo bash /var/scripts/menu.sh --> Server Configuration --> GeoBlock"
     fi
 elif [ -f "$GEOBLOCK_MOD" ]
 then
@@ -688,8 +683,12 @@ then
     fi
 fi
 
+# Vaultwarden 1.31.0 stopped listening on port 3012, live sync is on the main port now
+OLD_RULE="^    RewriteRule /notifications/hub(\.\*) ws://127\.0\.0\.1:3012/ \[P,L\]$"
+grep -lZ "$OLD_RULE" "$SITES_AVAILABLE"/*.conf | xargs -0r sed -i "s|$OLD_RULE|    RewriteRule ^/notifications/hub(.*) ws://127.0.0.1:1024/notifications/hub\$1 [P,L]|"
+
 # Make sure services are restarted, Apache loads a new GeoBlock database here
-restart_webserver
+check_command restart_webserver
 
 # Update docker containers and remove Watchtower if Bitwarden is present due to compatibility issue
 # If Watchtower is installed, but Bitwarden is missing, then let watchtower do its thing
@@ -948,7 +947,7 @@ then
     # Restart Apache
     if check_command apachectl configtest
     then
-        restart_webserver
+        check_command restart_webserver
     fi
 fi
 
@@ -962,16 +961,19 @@ then
     systemctl restart notify_push.service
 fi
 
-if [ -f /tmp/minor.version ]
+# Older versions of update.sh put these files in /tmp
+find /tmp -maxdepth 1 -type f -user root -regex '/tmp/\(minor\|nextmajor\|prerelease\)\.version' -exec mv -t /run {} +
+
+if [ -f /run/minor.version ]
 then
-    NCBAD=$(cat /tmp/minor.version)
+    NCBAD=$(cat /run/minor.version)
     NCVERSION=$(curl -s -m 900 "$NCREPO"/ | sed --silent 's/.*href="nextcloud-\([^"]\+\).zip.asc".*/\1/p' | sort --version-sort | grep "${CURRENTVERSION%%.*}" | tail -1)
     export NCVERSION
     export STABLEVERSION="nextcloud-$NCVERSION"
-    rm -f /tmp/minor.version
-elif [ -f /tmp/nextmajor.version ]
+    rm -f /run/minor.version
+elif [ -f /run/nextmajor.version ]
 then
-    NCBAD=$(cat /tmp/nextmajor.version)
+    NCBAD=$(cat /run/nextmajor.version)
     if [ "$NCNEXT" -lt "15" ]
     then
         NCVERSION=$(curl -s -m 900 "$NCREPO"/ | sed --silent 's/.*href="nextcloud-\([^"]\+\).zip.asc".*/\1/p' | sort --version-sort | grep "$NCNEXT" | head -1)
@@ -985,29 +987,29 @@ then
     fi
     export NCVERSION
     export STABLEVERSION="nextcloud-$NCVERSION"
-    rm -f /tmp/nextmajor.version
-elif [ -f /tmp/prerelease.version ]
+    rm -f /run/nextmajor.version
+elif [ -f /run/prerelease.version ]
 then
     PRERELEASE_VERSION=yes
     msg_box "WARNING! You are about to update to a Beta/RC version of Nextcloud.\nThere's no turning back, \
 as it's not currently possible to downgrade.\n\nPlease only continue if you have made a backup, or took a snapshot."
     if ! yesno_box_no "Are you sure you would like to proceed?"
     then
-        rm -f /tmp/prerelease.version
+        rm -f /run/prerelease.version
         unset PRERELEASE_VERSION
     else
-        if grep -q beta /tmp/prerelease.version
+        if grep -q beta /run/prerelease.version
         then
             NCREPO="https://download.nextcloud.com/server/prereleases"
             NCVERSION=$(curl -s -m 900 $NCREPO/ | sed --silent 's/.*href="nextcloud-\([^"]\+\).zip.asc".*/\1/p' | sort --version-sort | tail -1)
             STABLEVERSION="nextcloud-$NCVERSION"
-            rm -f /tmp/prerelease.version
-        elif grep -q "rc" /tmp/prerelease.version
+            rm -f /run/prerelease.version
+        elif grep -q "rc" /run/prerelease.version
         then
             NCREPO="https://download.nextcloud.com/server/prereleases"
-            NCVERSION=$(cat /tmp/prerelease.version)
+            NCVERSION=$(cat /run/prerelease.version)
             STABLEVERSION="nextcloud-$NCVERSION"
-            rm -f /tmp/prerelease.version
+            rm -f /run/prerelease.version
         fi
     fi
 fi
@@ -1055,138 +1057,6 @@ then
     exit
 fi
 
-# Check if PHP version is compatible with $NCVERSION
-PHP_VER=71
-NC_VER=16
-if [ "${NCVERSION%%.*}" -ge "$NC_VER" ]
-then
-    if [ "$(php -v | head -n 1 | cut -d " " -f 2 | cut -c 1,3)" -lt "$PHP_VER" ]
-    then
-        msg_box "Your PHP version isn't compatible with the new version of Nextcloud. Please upgrade your PHP stack and try again.
-
-If you need support, please visit https://shop.hanssonit.se/product/upgrade-php-version-including-dependencies/"
-        exit
-    fi
-fi
-
-# Check if PHP version is compatible with $NCVERSION
-PHP_VER=72
-NC_VER=20
-if [ "${NCVERSION%%.*}" -ge "$NC_VER" ]
-then
-    if [ "$(php -v | head -n 1 | cut -d " " -f 2 | cut -c 1,3)" -lt "$PHP_VER" ]
-    then
-        msg_box "Your PHP version isn't compatible with the new version of Nextcloud. Please upgrade your PHP stack and try again.
-
-If you need support, please visit https://shop.hanssonit.se/product/upgrade-php-version-including-dependencies/"
-        exit
-    fi
-fi
-
-# Check if PHP version is compatible with $NCVERSION
-PHP_VER=73
-NC_VER=21
-if [ "${NCVERSION%%.*}" -ge "$NC_VER" ]
-then
-    if [ "$(php -v | head -n 1 | cut -d " " -f 2 | cut -c 1,3)" -lt "$PHP_VER" ]
-    then
-msg_box "Your PHP version isn't compatible with the new version of Nextcloud. Please upgrade your PHP stack and try again.
-
-If you need support, please visit https://shop.hanssonit.se/product/upgrade-php-version-including-dependencies/"
-        exit
-    fi
-fi
-
-# Check if PHP version is compatible with $NCVERSION
-# https://github.com/nextcloud/server/issues/29258
-PHP_VER=74
-NC_VER=24
-if [ "${NCVERSION%%.*}" -ge "$NC_VER" ]
-then
-    if [ "$(php -v | head -n 1 | cut -d " " -f 2 | cut -c 1,3)" -lt "$PHP_VER" ]
-    then
-msg_box "Your PHP version isn't compatible with the new version of Nextcloud. Please upgrade your PHP stack and try again.
-
-If you need support, please visit https://shop.hanssonit.se/product/upgrade-php-version-including-dependencies/"
-        exit
-    fi
-fi
-
-# Check if PHP version is compatible with $NCVERSION
-# https://github.com/nextcloud/server/issues/29258
-PHP_VER=80
-NC_VER=26
-if [ "${NCVERSION%%.*}" -ge "$NC_VER" ]
-then
-    if [ "$(php -v | head -n 1 | cut -d " " -f 2 | cut -c 1,3)" -lt "$PHP_VER" ]
-    then
-msg_box "Your PHP version isn't compatible with the new version of Nextcloud. Please upgrade your PHP stack and try again.
-
-If you need support, please visit https://shop.hanssonit.se/product/upgrade-php-version-including-dependencies/"
-        exit
-    fi
-fi
-
-# Check if PHP version is compatible with $NCVERSION
-# https://github.com/nextcloud/server/issues/29258
-PHP_VER=81
-NC_VER=31
-if [ "${NCVERSION%%.*}" -ge "$NC_VER" ]
-then
-    if [ "$(php -v | head -n 1 | cut -d " " -f 2 | cut -c 1,3)" -lt "$PHP_VER" ]
-    then
-msg_box "Your PHP version isn't compatible with the new version of Nextcloud. Please upgrade your PHP stack and try again.
-
-If you need support, please visit https://shop.hanssonit.se/product/upgrade-php-version-including-dependencies/"
-        exit
-    fi
-fi
-
-# Check if PHP version is compatible with $NCVERSION
-# https://github.com/nextcloud/server/issues/29258
-PHP_VER=81
-NC_VER=32
-if [ "${NCVERSION%%.*}" -ge "$NC_VER" ]
-then
-    if [ "$(php -v | head -n 1 | cut -d " " -f 2 | cut -c 1,3)" -lt "$PHP_VER" ]
-    then
-msg_box "Your PHP version isn't compatible with the new version of Nextcloud. Please upgrade your PHP stack and try again.
-
-If you need support, please visit https://shop.hanssonit.se/product/upgrade-php-version-including-dependencies/"
-        exit
-    fi
-fi
-
-# Check if PHP version is compatible with $NCVERSION
-# https://github.com/nextcloud/server/issues/29258
-PHP_VER=82
-NC_VER=33
-if [ "${NCVERSION%%.*}" -ge "$NC_VER" ]
-then
-    if [ "$(php -v | head -n 1 | cut -d " " -f 2 | cut -c 1,3)" -lt "$PHP_VER" ]
-    then
-msg_box "Your PHP version isn't compatible with the new version of Nextcloud. Please upgrade your PHP stack and try again.
-
-If you need support, please visit https://shop.hanssonit.se/product/upgrade-php-version-including-dependencies/"
-        exit
-    fi
-fi
-
-# Check if PHP version is compatible with $NCVERSION
-# https://github.com/nextcloud/server/issues/29258
-PHP_VER=83
-NC_VER=36
-if [ "${NCVERSION%%.*}" -ge "$NC_VER" ]
-then
-    if [ "$(php -v | head -n 1 | cut -d " " -f 2 | cut -c 1,3)" -lt "$PHP_VER" ]
-    then
-msg_box "Your PHP version isn't compatible with the new version of Nextcloud. Please upgrade your PHP stack and try again.
-
-If you need support, please visit https://shop.hanssonit.se/product/upgrade-php-version-including-dependencies/"
-        exit
-    fi
-fi
-
 # Upgrade Nextcloud
 if ! site_200 "$NCREPO"
 then
@@ -1196,11 +1066,67 @@ fi
 
 countdown "Backing up files and upgrading to Nextcloud $NCVERSION in 10 seconds... Press CTRL+C to abort." "10"
 
+# Download and validate Nextcloud package
+check_command download_verify_nextcloud_stable
+
+if [ -f "$HTML/$STABLEVERSION.tar.bz2" ]
+then
+    print_text_in_color "$ICyan" "$HTML/$STABLEVERSION.tar.bz2 exists"
+else
+    msg_box "Aborting, something went wrong with the download"
+    exit 1
+fi
+
+# Let the new version check if it can run with this version of PHP
+if ! VERSIONCHECK=$(tar --occurrence=1 -xjOf "$HTML/$STABLEVERSION.tar.bz2" nextcloud/lib/versioncheck.php) \
+|| ! sudo -u www-data php <<< "$VERSIONCHECK"
+then
+    rm "$HTML/$STABLEVERSION.tar.bz2"
+    msg_box "The check of your PHP version failed, so Nextcloud was not updated. If your PHP version isn't compatible with Nextcloud $NCVERSION, please change your PHP stack to a supported version and try again.
+
+If you need support, please visit https://shop.hanssonit.se/product/upgrade-php-version-including-dependencies/"
+    exit 1
+fi
+
 # Rename snapshot
 if [ -n "$SNAPSHOT_EXISTS" ]
 then
     check_command lvrename /dev/ubuntu-vg/NcVM-snapshot /dev/ubuntu-vg/NcVM-snapshot-pending
 fi
+
+# The new version is completed in this folder, next to the old one
+NEW_NEXTCLOUD=$(mktemp -d -p "$HTML") || exit 1
+check_command mkdir "$NEW_NEXTCLOUD"/nextcloud
+
+# The site is down until "Start Apache2" below, so bring it back when the update stops before that
+# shellcheck disable=2329
+update_stopped() {
+    local message
+    if [ ! -d "$NEW_NEXTCLOUD"/nextcloud ]
+    then
+        # The database may be upgraded already, so the old version can't run any more
+        message="Nextcloud $NCVERSION is in place, but the update stopped before it was done."
+        sudo -u www-data php "$NCPATH"/occ maintenance:mode --on && message+=" Maintenance mode is on."
+        message+=" Please copy the apps that are missing in $NCPATH/apps from $BACKUP/apps, \
+then run 'sudo -u www-data php $NCPATH/occ maintenance:mode --off' and 'sudo -u www-data php $NCPATH/occ upgrade'. \
+Your backups are in $BACKUP, or were moved to $BACKUP-OLD."
+    else
+        message="Nextcloud was not updated, you still have version $CURRENTVERSION. \
+Please check if the disk is full, and run the update by hand to see what went wrong."
+    fi
+    # Stopped between the two moves below, so put the old version back
+    if [ -d "$NEW_NEXTCLOUD"/nextcloud ] && ls -d "$NEW_NEXTCLOUD"/old >/dev/null 2>&1 && ! mv -T "$NEW_NEXTCLOUD"/old "$NCPATH"
+    then
+        message+=" The old version could not be put back, it is in $NEW_NEXTCLOUD/old."
+    else
+        rm -rf "$NEW_NEXTCLOUD"
+        rm -f "$HTML/$STABLEVERSION.tar.bz2"
+    fi
+    start_if_stopped apache2 || message+=" Apache could not be started, please check 'systemctl status apache2'."
+    notify_admin_gui "Nextcloud update failed!" "$message"
+    msg_box "$message"
+}
+trap update_stopped EXIT
 
 # Stop Apache2
 print_text_in_color "$ICyan" "Stopping Apache2..."
@@ -1212,7 +1138,8 @@ then
     mkdir -p "$BACKUP"
 fi
 
-# Backup PostgreSQL
+# Backup PostgreSQL, root writes the dumps
+# shellcheck disable=2024
 if is_this_installed postgresql-common
 then
     cd /tmp
@@ -1227,13 +1154,13 @@ then
         then
             print_text_in_color "$ICyan" "Doing pgdump of $NCDB..."
             install -m 600 -o root -g root /dev/null "$BACKUP"/nextclouddb.dump
-            check_command sudo -u postgres pg_dump -Fc "$NCDB"  > "$BACKUP"/nextclouddb.dump
+            sudo -u postgres pg_dump -Fc "$NCDB" > "$BACKUP"/nextclouddb.dump || exit 1
             # Import:
             # sudo -u postgres pg_restore --verbose --clean --no-acl --no-owner -h localhost -U ncadmin -d nextcloud_db "$BACKUP"/nextclouddb.dump
         else
             print_text_in_color "$ICyan" "Doing pgdump of all databases..."
             install -m 600 -o root -g root /dev/null "$BACKUP"/alldatabases.dump
-            check_command sudo -u postgres pg_dumpall > "$BACKUP"/alldatabases.dump
+            sudo -u postgres pg_dumpall > "$BACKUP"/alldatabases.dump || exit 1
         fi
     else
         # If there's no issues, then continue as normal
@@ -1241,13 +1168,13 @@ then
         then
             print_text_in_color "$ICyan" "Doing pgdump of $NCDB..."
             install -m 600 -o root -g root /dev/null "$BACKUP"/nextclouddb.dump
-            check_command sudo -u postgres pg_dump -Fc "$NCDB"  > "$BACKUP"/nextclouddb.dump
+            sudo -u postgres pg_dump -Fc "$NCDB" > "$BACKUP"/nextclouddb.dump || exit 1
             # Import:
             # sudo -u postgres pg_restore --verbose --clean --no-acl --no-owner -h localhost -U ncadmin -d nextcloud_db "$BACKUP"/nextclouddb.dump
         else
             print_text_in_color "$ICyan" "Doing pgdump of all databases..."
             install -m 600 -o root -g root /dev/null "$BACKUP"/alldatabases.dump
-            check_command sudo -u postgres pg_dumpall > "$BACKUP"/alldatabases.dump
+            sudo -u postgres pg_dumpall > "$BACKUP"/alldatabases.dump || exit 1
         fi
     fi
 fi
@@ -1274,10 +1201,9 @@ if [ -d "$BACKUP" ]
 then
     install_if_not rsync
     mkdir -p "$BACKUP"-OLD/"$(date +%Y-%m-%d-%H%M%S)"
-    rsync -Aaxz "$BACKUP"/* "$BACKUP"-OLD/"$(date +%Y-%m-%d-%H%M%S)"
+    rsync -Aaxz --remove-source-files "$BACKUP"/* "$BACKUP"-OLD/"$(date +%Y-%m-%d-%H%M%S)"
     rm -rf "$BACKUP"-OLD/"$(date --date='1 year ago' +%Y)"*
-    rm -rf "$BACKUP"
-    mkdir -p "$BACKUP"
+    find "$BACKUP"/ -mindepth 1 -type d -empty -delete
 fi
 
 # Save the list of enabled apps before upgrade (to re-enable them after upgrade)
@@ -1299,38 +1225,30 @@ fi
 # Backup data
 for folders in config apps
 do
-    if [[ "$(rsync -Aaxz "$NCPATH"/$folders "$BACKUP")" -eq 0 ]]
+    # Keep old files that couldn't be moved, the comparison fails if they differ
+    rsync -Aaxz --ignore-existing "$NCPATH"/$folders "$BACKUP"
+    if diff -rq --no-dereference "$NCPATH"/$folders "$BACKUP"/$folders
     then
         BACKUP_OK=1
     else
         unset BACKUP_OK
+        break
     fi
 done
 
 if [ -z "$BACKUP_OK" ]
 then
-    msg_box "Backup was not OK. Please check $BACKUP and see if the folders are backed up properly"
+    print_text_in_color "$IRed" "Backup was not OK. Please check $BACKUP and see if the folders are backed up properly"
     exit 1
 else
     print_text_in_color "$IGreen" "Backup OK!"
-fi
-
-# Download and validate Nextcloud package
-check_command download_verify_nextcloud_stable
-
-if [ -f "$HTML/$STABLEVERSION.tar.bz2" ]
-then
-    print_text_in_color "$ICyan" "$HTML/$STABLEVERSION.tar.bz2 exists"
-else
-    msg_box "Aborting, something went wrong with the download"
-    exit 1
 fi
 
 if [ -d "$BACKUP"/config/ ]
 then
     print_text_in_color "$ICyan" "$BACKUP/config/ exists"
 else
-    msg_box "Something went wrong with backing up your old Nextcloud instance
+    print_text_in_color "$IRed" "Something went wrong with backing up your old Nextcloud instance
 Please check in $BACKUP if config/ folder exist."
     exit 1
 fi
@@ -1343,13 +1261,15 @@ then
     send_mail \
     "New Nextcloud version found!" \
     "We will now start the update to Nextcloud $NCVERSION. $(date +%T)"
-    countdown "Removing old Nextcloud instance in 5 seconds..." "5"
-    rm -rf "$NCPATH"
+    # The old version stays until the new one is complete and has its config
     print_text_in_color "$IGreen" "Extracting new package...."
-    check_command tar -xjf "$HTML/$STABLEVERSION.tar.bz2" -C "$HTML"
+    check_command tar -xjf "$HTML/$STABLEVERSION.tar.bz2" -C "$NEW_NEXTCLOUD"
     rm "$HTML/$STABLEVERSION.tar.bz2"
     print_text_in_color "$IGreen" "Restoring config to Nextcloud..."
-    rsync -Aaxz "$BACKUP"/config "$NCPATH"/
+    check_command rsync -Aaxz "$BACKUP"/config "$NEW_NEXTCLOUD"/nextcloud/
+    countdown "Removing old Nextcloud instance in 5 seconds..." "5"
+    check_command mv "$NCPATH" "$NEW_NEXTCLOUD"/old
+    check_command mv -T "$NEW_NEXTCLOUD"/nextcloud "$NCPATH"
     bash "$SECURE" & spinner_loading
     # Don't execute the update before all cronjobs are finished
     check_running_cronjobs
@@ -1391,7 +1311,7 @@ then
         if ! grep -rq opcache.interned_strings_buffer="$opcache_interned_strings_buffer_value" "$PHP_INI"
         then
             sed -i "s|opcache.interned_strings_buffer=.*|opcache.interned_strings_buffer=$opcache_interned_strings_buffer_value|g" "$PHP_INI"
-            restart_webserver
+            check_command restart_webserver
         fi
     fi
     if [ "${CURRENTVERSION%%.*}" -ge "27" ]
@@ -1399,7 +1319,7 @@ then
         nextcloud_occ dav:sync-system-addressbook
     fi
 else
-    msg_box "Something went wrong with backing up your old Nextcloud instance
+    print_text_in_color "$IRed" "Something went wrong with backing up your old Nextcloud instance
 Please check in $BACKUP if the folders exist."
     exit 1
 fi
@@ -1419,10 +1339,9 @@ then
         then
             if [ -d /root/bwdata ]
             then
-                curl_to_dir "https://raw.githubusercontent.com/bitwarden/server/master/scripts" "bitwarden.sh" "/root"
-                chmod +x /root/bitwarden.sh
-                if [ -f /root/bitwarden.sh ]
+                if curl_to_dir "$BITWARDEN_REPO" "bitwarden.sh" "/root"
                 then
+                    chmod +x /root/bitwarden.sh
                     print_text_in_color "$IGreen" "Upgrading Bitwarden..."
                     sleep 2
                     yes no | bash /root/bitwarden.sh updateself
@@ -1430,11 +1349,10 @@ then
                 fi
             elif [ -d "$BITWARDEN_HOME"/bwdata ]
             then
-                curl_to_dir "https://raw.githubusercontent.com/bitwarden/server/master/scripts" "bitwarden.sh" "$BITWARDEN_HOME"
-                chown "$BITWARDEN_USER":"$BITWARDEN_USER" "$BITWARDEN_HOME"/bitwarden.sh
-                chmod +x "$BITWARDEN_HOME"/bitwarden.sh
-                if [ -f "$BITWARDEN_HOME"/bitwarden.sh ]
+                if curl_to_dir "$BITWARDEN_REPO" "bitwarden.sh" "$BITWARDEN_HOME"
                 then
+                    chown "$BITWARDEN_USER":"$BITWARDEN_USER" "$BITWARDEN_HOME"/bitwarden.sh
+                    chmod +x "$BITWARDEN_HOME"/bitwarden.sh
                     print_text_in_color "$IGreen" "Upgrading Bitwarden..."
                     sleep 2
                     yes no | sudo -u "$BITWARDEN_USER" bash "$BITWARDEN_HOME"/bitwarden.sh updateself
@@ -1447,15 +1365,13 @@ fi
 
 # Start Apache2
 start_if_stopped apache2
+trap - EXIT
+rm -rf "$NEW_NEXTCLOUD"
 
 # Just double check if the DB is started as well
 if is_this_installed postgresql-common
 then
-    if ! pgrep postgres >/dev/null 2>&1
-    then
-        print_text_in_color "$ICyan" "Starting PostgreSQL..."
-        systemctl start postgresql.service
-    fi
+    systemctl start postgresql.service
 fi
 
 # Restore apps from backup that are missing in the new Nextcloud installation
@@ -1506,7 +1422,7 @@ then
                 then
                     print_text_in_color "$IGreen" "Re-enabled $app"
                 else
-                    print_text_in_color "$IRed" "Could not re-enable $app (may be incompatible with Nextcloud $CURRENTVERSION_after)"
+                    print_text_in_color "$IRed" "Could not re-enable $app (may be incompatible with Nextcloud $CURRENTVERSION)"
                 fi
             fi
         fi
@@ -1519,7 +1435,7 @@ then
     if grep -q 'Header always set Referrer-Policy' /etc/apache2/sites-available/"$(hostname -f)".conf
     then
         sed -i '\|Header always set Referrer-Policy|d' /etc/apache2/sites-available/"$(hostname -f)".conf
-        restart_webserver
+        check_command restart_webserver
     fi
 fi
 
@@ -1597,7 +1513,7 @@ Please report this issue to $ISSUES
 Maintenance mode is kept on."
     notify_admin_gui \
     "Nextcloud update failed!" \
-    "Your Nextcloud update failed, please check the logs at $VMLOGS/update.log"
+    "Your Nextcloud update failed, please check the logs in $VMLOGS/updates"
     nextcloud_occ status
     if [ -n "$SNAPSHOT_EXISTS" ]
     then

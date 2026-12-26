@@ -195,12 +195,19 @@ then
 fi
 # SMTP-Port
 check_command sed -i "s|^globalSettings__mail__smtp__port=.*|globalSettings__mail__smtp__port=$SMTP_PORT|g" "$BITWARDEN_HOME"/bwdata/env/global.override.env
+# Escape the characters that have a meaning for sed
+MAIL_USERNAME=$(printf '%s' "$MAIL_USERNAME" | sed 's/[\\&|]/\\&/g')
+MAIL_PASSWORD=$(printf '%s' "$MAIL_PASSWORD" | sed 's/[\\&|]/\\&/g')
+ADMIN_ACCOUNT=$(printf '%s' "$ADMIN_ACCOUNT" | sed 's/[\\&|]/\\&/g')
 # Mail username
 check_command sed -i "s|^globalSettings__mail__smtp__username=.*|globalSettings__mail__smtp__username=$MAIL_USERNAME|g" "$BITWARDEN_HOME"/bwdata/env/global.override.env
 # Mail password
 check_command sed -i "s|^globalSettings__mail__smtp__password=.*|globalSettings__mail__smtp__password=$MAIL_PASSWORD|g" "$BITWARDEN_HOME"/bwdata/env/global.override.env
 # Admin account(s)
-check_command sed -i "s|^adminSettings__admins=.*|adminSettings__admins=$ADMIN_ACCOUNT|g" "$BITWARDEN_HOME"/bwdata/env/global.override.env
+if [ -n "$ADMIN_ACCOUNT" ]
+then
+    check_command sed -i "s|^adminSettings__admins=.*|adminSettings__admins=$ADMIN_ACCOUNT|g" "$BITWARDEN_HOME"/bwdata/env/global.override.env
+fi
 
 # Start Bitwarden
 systemctl start bitwarden

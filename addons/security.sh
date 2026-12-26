@@ -42,7 +42,7 @@ else
     crontab -u root -l | grep -v "$SCRIPTS/spamhaus-drop.sh" | crontab -u root -
     rm -f "$SCRIPTS"/spamhaus_crontab.sh
     crontab -u root -l | grep -v "$SCRIPTS/spamhaus_crontab.sh" | crontab -u root -
-    restart_webserver
+    check_command restart_webserver
     # Show successful uninstall if applicable
     removal_popup "$SCRIPT_NAME"
 fi
@@ -67,7 +67,6 @@ ENVASIVE
 fi
 
 # Protect against Slowloris
-#install_if_not libapache2-mod-qos
 a2enmod reqtimeout # http://httpd.apache.org/docs/2.4/mod/mod_reqtimeout.html
 
 # Download the spamhaus script
@@ -94,5 +93,5 @@ To disable it, please remove the crontab by executing 'crontab -e' and remove th
 if check_command bash "$SCRIPTS"/spamhaus-drop.sh -u
 then
     print_text_in_color "$IGreen" "Security added!"
-    restart_webserver
+    check_command restart_webserver
 fi

@@ -520,7 +520,7 @@ fi
 if [ -n "$NCDATA_ARCHIVE_EXISTS" ]
 then
     if ! rsync --archive --human-readable --delete --one-file-system \
--vv "${PREVIEW_EXCLUDED[*]}" /tmp/borgncdata/ncdata/ /mnt/ncdata
+-vv "${PREVIEW_EXCLUDED[@]}" /tmp/borgncdata/ncdata/ /mnt/ncdata
     then
         msg_box "Something failed while restoring the ncdata partition."
         umount /tmp/borgsystem

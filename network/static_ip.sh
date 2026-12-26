@@ -36,14 +36,14 @@ root_check
 check_distro_version
 
 # Copy old interfaces files
+NETPLAN_BACKUP="$(mktemp -d /tmp/netplan_io_backup.XXXXXX)" || exit 1
 msg_box "Copying old netplan.io config files file to:
 
-/tmp/netplan_io_backup/"
+$NETPLAN_BACKUP/"
 if [ -d /etc/netplan/ ]
 then
-    mkdir -p /tmp/netplan_io_backup
     # Use /. instead of /* so that it doesn't fail if /etc/netplan is empty
-    check_command cp -vR /etc/netplan/. /tmp/netplan_io_backup/
+    check_command cp -vR /etc/netplan/. "$NETPLAN_BACKUP"/
 fi
 
 msg_box "Please note that if the IP address changes during an (remote) SSH connection \

@@ -36,6 +36,7 @@ do
         if echo "$SUBDOMAIN" | grep '\.' >/dev/null 2>&1
         then
             msg_box "Please *only* enter the subomain name like 'yoursubdomain', not 'yoursubdomain.yourdomain.io'."
+            unset SUBDOMAIN
         else
             break
         fi
@@ -66,13 +67,13 @@ curl -X DELETE https://desec.io/api/v1/domains/"$DEDYN_NAME"/rrsets/"$SUBDOMAIN"
 
 # Function for checking if an RRset (subddomain) exists
 check_desec_subdomain() {
-curl https://desec.io/api/v1/domains/"$DEDYN_NAME"/rrsets/"$SUBDOMAIN"/CNAME/ \
+curl -sS -o /dev/null -w '%{http_code}' https://desec.io/api/v1/domains/"$DEDYN_NAME"/rrsets/"$SUBDOMAIN"/CNAME/ \
     --header "Authorization: Token $DEDYN_TOKEN"
 }
 
 ## Reinstall menu BEGIN
 # Check the subdomain exist within the domain
-if check_desec_subdomain | grep -qPo "Not found"
+if [ "$(check_desec_subdomain)" = "404" ]
 then
     # Ask for installing
     install_popup "$SCRIPT_NAME"
@@ -91,26 +92,19 @@ else
             break
         fi
     done
+    # Only match the full name in the files below
+    FULL_NAME=$(printf '%s' "$SUBDOMAIN.$DEDYN_NAME" | sed 's|[][\.*^$/]|\\&|g')
     # Remove from DDclient
-    ddclientdomain="$(grep "$SUBDOMAIN" /etc/ddclient.conf)"
-    for delete in $ddclientdomain
-        do sed -i "/$delete/d" /etc/ddclient.conf
-    done
+    sed -i "/^$FULL_NAME$/d" /etc/ddclient.conf
     systemctl restart ddclient
     # Revoke cert if any
     if [ -f "$CERTFILES/$SUBDOMAIN.$DEDYN_NAME/cert.pem" ]
     then
         yes no | certbot revoke --cert-path "$CERTFILES/$SUBDOMAIN.$DEDYN_NAME/cert.pem"
-        REMOVE_OLD="$(find "$LETSENCRYPTPATH/" -name "$SUBDOMAIN*")"
-        for remove in $REMOVE_OLD
-            do rm -rf "$remove"
-        done
+        find "$LETSENCRYPTPATH/" -regextype sed -regex ".*/$FULL_NAME\(-[0-9]\+\)\?\(\.conf\)\?" -exec rm -rf {} +
     fi
     # Remove from final subdomain
-    final_subdomain="$(grep "$SUBDOMAIN" "$SCRIPTS"/deSEC/.subdomain)"
-    for delete in $final_subdomain
-        do sed -i "/$delete/d" "$SCRIPTS"/deSEC/.subdomain
-    done
+    sed -i "/^FINAL_SUBDOMAIN=$FULL_NAME$/d" "$SCRIPTS"/deSEC/.subdomain
     # Show successful uninstall if applicable
     removal_popup "$SCRIPT_NAME"
 fi

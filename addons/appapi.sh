@@ -59,21 +59,7 @@ else
     # Ask for removal or reinstallation
     reinstall_remove_menu "$SCRIPT_NAME"
 
-    # Unregister all daemons
-    if [ -n "$DAEMON_LIST" ]
-    then
-        print_text_in_color "$ICyan" "Unregistering all Deploy Daemons..."
-        while IFS= read -r daemon_name
-        do
-            if [ -n "$daemon_name" ]
-            then
-                print_text_in_color "$ICyan" "Unregistering daemon: $daemon_name"
-                nextcloud_occ_no_check app_api:daemon:unregister "$daemon_name" 2>/dev/null || true
-            fi
-        done <<< "$DAEMON_LIST"
-    fi
-
-    # Unregister all External Apps
+    # Unregister all External Apps, a daemon can only be unregistered without them
     if [ -n "$EXAPPS_LIST" ]
     then
         print_text_in_color "$ICyan" "Unregistering all External Apps..."
@@ -87,6 +73,20 @@ else
                 docker rm -f "nc_app_${exapp_id}" 2>/dev/null || true
             fi
         done <<< "$EXAPPS_LIST"
+    fi
+
+    # Unregister all daemons
+    if [ -n "$DAEMON_LIST" ]
+    then
+        print_text_in_color "$ICyan" "Unregistering all Deploy Daemons..."
+        while IFS= read -r daemon_name
+        do
+            if [ -n "$daemon_name" ]
+            then
+                print_text_in_color "$ICyan" "Unregistering daemon: $daemon_name"
+                nextcloud_occ_no_check app_api:daemon:unregister "$daemon_name" 2>/dev/null || true
+            fi
+        done <<< "$DAEMON_LIST"
     fi
 
     # Remove HaRP and ExApp containers
@@ -129,7 +129,7 @@ else
         gpasswd -d www-data docker
         
         # Restart Apache to apply group changes
-        restart_webserver
+        check_command restart_webserver
     fi
 
     print_text_in_color "$ICyan" "Disabling AppAPI app..."
@@ -171,7 +171,7 @@ Adding www-data to the docker group to grant access..."
 
     # Restart apache to apply group changes
     print_text_in_color "$ICyan" "Restarting Apache to apply group membership..."
-    restart_webserver
+    check_command restart_webserver
 
     # Test again
     if ! sudo -u www-data docker ps &>/dev/null
@@ -365,7 +365,7 @@ Press OK to continue with daemon registration."
             msg_box "Failed to restart Apache. Disabling configuration..."
             a2disconf exapps-harp &>/dev/null
             rm -f "$EXAPPS_CONF"
-            restart_webserver
+            check_command restart_webserver
             docker rm -f "$HARP_CONTAINER_NAME"
             exit 1
         fi

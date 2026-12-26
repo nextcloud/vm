@@ -112,7 +112,7 @@ then
 fi
 
 # Restart services
-restart_webserver
+check_command restart_webserver
 if ! systemctl restart snap.spreedme.spreed-webrtc.service
 then
     msg_box "Something is wrong, the installation did not finish correctly.

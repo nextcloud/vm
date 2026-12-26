@@ -20,81 +20,44 @@ MOUNT_=/mnt/$POOLNAME
 install_if_not parted
 
 format() {
-# umount if mounted
-umount /mnt/* &> /dev/null
+# Check still not mounted
+#These functions return exit codes: 0 = found, 1 = not found
+isMounted() { findmnt -rno SOURCE,TARGET "$1" >/dev/null;} #path or device
+isPathMounted() { findmnt -rno        TARGET "$1" >/dev/null;} #path   only
+
+if isPathMounted "/mnt/ncdata";      #Spaces in path names are ok.
+then
+    msg_box "/mnt/ncdata is mounted and need to be unmounted before you can run this script."
+    exit 1
+fi
+
+if zpool list "$POOLNAME" >/dev/null 2>&1
+then
+    msg_box "There is already a ZFS pool named $POOLNAME. Please export it and disconnect its disk, or destroy it, before you run this script."
+    exit 1
+fi
 
 # mkdir if not existing
 mkdir -p "$MOUNT_"
 
-# Check what Hypervisor disks are available
-if [ "$SYSVENDOR" == "VMware, Inc." ];
+# Only offer disks that nothing else uses
+mapfile -t AVAILABLEDEVICES < <(get_unused_disks)
+if [ "${#AVAILABLEDEVICES[@]}" -eq 0 ]
 then
-    SYSNAME="VMware"
-    DEVTYPE=sdb
-elif [ "$SYSVENDOR" == "Microsoft Corporation" ];
-then
-    SYSNAME="Hyper-V"
-    DEVTYPE=sdb
-elif [ "$SYSVENDOR" == "innotek GmbH" ];
-then
-    SYSNAME="VirtualBox"
-    DEVTYPE=sdb
-elif [ "$SYSVENDOR" == "Xen" ];
-then
-    SYSNAME="Xen/XCP-NG"
-    DEVTYPE=xvdb
-elif [[ "$SYSVENDOR" == "QEMU" ]];
-then
-    SYSNAME="Proxmox/QEMU"
-    DEVTYPE=sdb
-elif [ "$SYSVENDOR" == "Red Hat" ];
-then
-    SYSNAME="Red Hat"
-    DEVTYPE=vdb
-elif [ "$SYSVENDOR" == "DigitalOcean" ];
-then
-    SYSNAME="DigitalOcean"
-    DEVTYPE=sda
-elif [ "$SYSVENDOR" == "Intel(R) Client Systems" ];
-then
-    SYSNAME="Intel-NUC"
-    DEVTYPE=sda
-elif [ "$SYSVENDOR" == "UpCloud" ];
-then
-    if lsblk -e7 -e11 | grep -q sd
-    then
-        SYSNAME="UpCloud ISCSI/IDE"
-        DEVTYPE=sdb
-    elif lsblk -e7 -e11 | grep -q vd
-    then
-        SYSNAME="UpCloud VirtiO"
-        DEVTYPE=vdb
-    fi
-elif partprobe /dev/sdb &>/dev/null;
-then
-    SYSNAME="machines"
-    DEVTYPE=sdb
-elif partprobe /dev/nvme0n1  &>/dev/null;
-then
-    SYSNAME="NVMe"
-    DEVTYPE=nvme0n1
-else
-    msg_box "It seems like you didn't add a second disk. 
-To be able to put the DATA on a second drive formatted as ZFS you need to add a second disk to this server.
+    msg_box "There is no second disk, or it's already in use.
+To be able to put the DATA on a second drive formatted as ZFS you need to add an unused disk to this server.
 
 This script will now exit. Please add a second disk and start over."
     exit 1
 fi
+DEVTYPE="${AVAILABLEDEVICES[0]}"
 
 msg_box "You will now see a list with available devices. Choose the device where you want to put your Nextcloud data.
 Attention, the selected device will be formatted!"
-AVAILABLEDEVICES="$(lsblk | grep 'disk' | awk '{print $1}')"
-# https://github.com/koalaman/shellcheck/wiki/SC2206
-mapfile -t AVAILABLEDEVICES <<< "$AVAILABLEDEVICES"
 
 # Ask for user input
 while
-    lsblk
+    lsblk "${AVAILABLEDEVICES[@]/#//dev/}"
     read -r -e -p "Enter the drive for the Nextcloud data:" -i "$DEVTYPE" userinput
     userinput=$(echo "$userinput" | awk '{print $1}')
         for disk in "${AVAILABLEDEVICES[@]}";
@@ -103,41 +66,19 @@ while
         done
     [[ -z "${devtype_present+x}" ]]
 do
-    print_text_in_color "$BRed" "$DEVTYPE is not a valid disk. Please try again."
+    print_text_in_color "$BRed" "$userinput is not a valid disk. Please try again."
     :
 done
 
-# Get the name of the drive
-DISKTYPE=$(fdisk -l | grep "$DEVTYPE" | awk '{print $2}' | cut -d ":" -f1 | head -1)
-if [ "$DISKTYPE" != "/dev/$DEVTYPE" ]
-then
-    msg_box "It seems like your $SYSNAME secondary volume (/dev/$DEVTYPE) does not exist.
-This script requires that you mount a second drive to hold the data.
-
-Please shutdown the server and mount a second drive, then start this script again.
-
-If you want help you can buy support in our shop:
-https://shop.hanssonit.se/product/premium-support-per-30-minutes/"
-    exit 1
-fi
+DISKTYPE="/dev/$DEVTYPE"
+# Keep the disk open until the end, so that no other disk can get its name
+exec 9< "$DISKTYPE" || exit 1
 
 # Check if ZFS utils are installed
 install_if_not zfsutils-linux 
 
-# Check still not mounted
-#These functions return exit codes: 0 = found, 1 = not found
-isMounted() { findmnt -rno SOURCE,TARGET "$1" >/dev/null;} #path or device
-isDevMounted() { findmnt -rno SOURCE        "$1" >/dev/null;} #device only
-isPathMounted() { findmnt -rno        TARGET "$1" >/dev/null;} #path   only
-isDevPartOfZFS() { zpool status | grep "$1" >/dev/null;} #device member of a zpool
-
-if isPathMounted "/mnt/ncdata";      #Spaces in path names are ok.
-then
-    msg_box "/mnt/ncdata is mounted and need to be unmounted before you can run this script."
-    exit 1
-fi
-
-if isDevMounted "/dev/$DEVTYPE";
+# Also finds mounted partitions and volumes on the disk
+if lsblk -rno MOUNTPOINTS "/dev/$DEVTYPE" | grep -q .
 then
     msg_box "/dev/$DEVTYPE is mounted and need to be unmounted before you can run this script."
     exit 1
@@ -150,28 +91,15 @@ then
     exit 1
 fi
 
-if isMounted "/dev/${DEVTYPE}1";
-then
-    msg_box "/dev/${DEVTYPE}1 is mounted and need to be unmounted before you can run this script."
-    exit 1
-fi
-
-if isDevPartOfZFS "$DEVTYPE";
-then
-    msg_box "/dev/$DEVTYPE is a member of a ZFS pool and needs to be removed from any zpool before you can run this script."
-    exit 1
-fi
-
 if lsblk -l -n | grep -v mmcblk | grep disk | awk '{ print $1 }' | tail -1 > /dev/null
 then
-    msg_box "Formatting your $SYSNAME secondary volume ($DISKTYPE) when you hit OK.
-
-*** WARNING: ALL YOUR DATA WILL BE ERASED! ***"
-    if zpool list | grep "$POOLNAME" > /dev/null
+    # Never erase anything without a yes
+    if ! ask_to_format "$DISKTYPE"
     then
-        check_command zpool destroy "$POOLNAME"
+        msg_box "$DISKTYPE was not formatted, and this script will now exit. Please start over when you have an empty disk, or choose another one."
+        exit 1
     fi
-    check_command wipefs -a -f "$DISKTYPE"
+    check_command wipefs -a "$DISKTYPE"
     sleep 0.5
     check_command zpool create -f -o ashift=12 "$POOLNAME" "$DISKTYPE"
     check_command zpool set failmode=continue "$POOLNAME"
@@ -240,3 +168,5 @@ $(zpool status $POOLNAME)
 
 $(zpool list)"
 fi
+
+exit 0

@@ -42,7 +42,7 @@ else
         if [ -f "$SITES_AVAILABLE/$SUBDOMAIN.conf" ]
         then
             a2dissite "$SUBDOMAIN.conf"
-            restart_webserver
+            check_command restart_webserver
             rm -f "$SITES_AVAILABLE/$SUBDOMAIN.conf"
         fi
         if [ -f "$CERTFILES/$SUBDOMAIN/cert.pem" ]
@@ -512,7 +512,7 @@ if generate_cert  "$SUBDOMAIN"
 then
     print_text_in_color "$IGreen" "Certs are generated!"
     a2ensite "$SUBDOMAIN.conf"
-    restart_webserver
+    check_command restart_webserver
 else
     # remove settings to be able to start over again
     rm -f "$HTTPS_CONF"

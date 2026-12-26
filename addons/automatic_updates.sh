@@ -6,7 +6,7 @@ true
 SCRIPT_NAME="Automatic Updates"
 # shellcheck source=lib.sh
 source /var/scripts/fetch_lib.sh
-SCRIPT_EXPLAINER="This option will update your server once every month on Saturdays at $AUT_UPDATES_TIME:00.
+SCRIPT_EXPLAINER="This option will update your server every Saturday at $AUT_UPDATES_TIME:00.
 The update will run the built in script '$SCRIPTS/update.sh' which will update both the server packages and Nextcloud itself.\n
 You can read more about it here: https://www.techandme.se/nextcloud-update-is-now-fully-automated/
 Please keep in mind that automatic updates might fail, which is why it's \

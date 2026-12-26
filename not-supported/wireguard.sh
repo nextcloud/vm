@@ -51,7 +51,7 @@ else
     then
         a2dissite wg-easy.conf &>/dev/null
         rm -f "$SITES_AVAILABLE/wg-easy.conf"
-        restart_webserver
+        check_command restart_webserver
     fi
     # Delete firewall entries
     ufw delete allow "$WIREGUARD_PROXY_PORT/tcp" &>/dev/null

@@ -36,7 +36,7 @@ export dbtableprefix="oc_"
 # 4. Return if mtime_on_fs != mtime_in_db
 # 5. Correct the fs mtime with touch (optionally using the files change date/timestamp)
 correct_mtime() {
-        filepath=$NCDATA
+        filepath="$1"
 
         if [ ! -e "$filepath" ]
         then

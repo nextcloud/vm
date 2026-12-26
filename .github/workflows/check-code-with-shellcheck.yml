@@ -5,6 +5,9 @@ on:
 
 name: 'check-code-with-shellcheck'
 
+permissions:
+  contents: read
+
 jobs:
   shellcheck:
     name: Github Actions
