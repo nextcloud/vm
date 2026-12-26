@@ -481,6 +481,7 @@ download_geoip_mmdb() {
     fi
 
     # Download or update current GeoIP DB
+    mkdir -p "$GEOBLOCK_DIR"
     maxmind_geoip
     export x8v8GyVQg2UejdPh
     print_text_in_color "$ICyan" "Downloading latest GeoIP database from https://ipinfo.io..."
@@ -1748,6 +1749,7 @@ fi
 }
 
 remove_collabora_docker() {
+    local SUBDOMAIN
     # Check if Collabora is previously installed
     # If yes, then stop and prune the docker container
     docker_prune_this 'collabora/code'
@@ -1778,6 +1780,7 @@ remove_collabora_docker() {
 }
 
 remove_eurooffice_docker() {
+    local SUBDOMAIN
     # Check if EuroOffice or the legacy OnlyOffice is previously installed
     # If yes, then stop and prune the docker container
     # The legacy OnlyOffice image (onlyoffice/documentserver) is still removed
