@@ -33,20 +33,18 @@ then
     install_popup "$SCRIPT_NAME"
     XRDP_INSTALL=1
 
-    # Check if gnome-session is installed
-    if ! is_this_installed gnome-session 
+    # Check if xfce4-session is installed
+    if ! is_this_installed xfce4-session
     then
         msg_box "To make xrdp work, you will need to install a desktop environment.
-We've chosen the Gnome desktop in a minimal install.
-If you have already installed a desktop environment, you will not need to install it."
-        if yesno_box_yes "Do you want to install the Gnome desktop?"
+We've chosen the Xfce desktop in a minimal install, since newer versions of Gnome don't work with xrdp.
+If you have already installed another desktop environment that works with xrdp, you will not need to install it."
+        if yesno_box_yes "Do you want to install the Xfce desktop?"
         then
-            # Install gnome-session
-            print_text_in_color "$ICyan" "Installing gnome-session..."
+            # Install xfce4
+            print_text_in_color "$ICyan" "Installing xfce4..."
             apt-get update -q4 & spinner_loading
-            apt-get install gnome-session --no-install-recommends -y
-            sudo -u "$UNIXUSER" dbus-launch gsettings set org.gnome.desktop.wm.preferences button-layout ":minimize,maximize,close"
-            sudo -u "$UNIXUSER" dbus-launch gsettings set org.gnome.desktop.interface enable-animations false
+            apt-get install xfce4 --no-install-recommends -y
         fi
     fi
     
@@ -209,6 +207,14 @@ $CHECKLIST_GUIDE" "$WT_HEIGHT" "$WT_WIDTH" 4 \
 "VLC" "(Play Videos and Audio)" "$VLC_SWITCH" \
 "XRDP" "(Uninstall XRDP and all listed desktop apps)" OFF 3>&1 1>&2 2>&3)
 
+# The Firefox package of Ubuntu only installs the snap, so it stays when the package is removed
+remove_firefox_snap() {
+    if snap list firefox &>/dev/null
+    then
+        snap remove firefox
+    fi
+}
+
 # Function for installing or removing packets
 install_remove_packet() {
     if is_this_installed "$1"
@@ -218,6 +224,9 @@ install_remove_packet() {
         if [ "$1" = "grsync" ]
         then
             apt-get purge gnome-themes-extra -y
+        elif [ "$1" = "firefox" ]
+        then
+            remove_firefox_snap
         fi
         apt-get autoremove -y
         if [ "$1" = "nautilus" ]
@@ -256,11 +265,11 @@ case "$choice" in
     *"XRDP"*)
         SUBTITLE="XRDP"
         msg_box "This option will uninstall XRDP and all other desktop applications from this list \
-as well as the gnome desktop." "$SUBTITLE"
+as well as the Xfce and the Gnome desktop." "$SUBTITLE"
         if yesno_box_no "Do you want to do this?" "$SUBTITLE"
         then
             APPS=(evince eog firefox gedit grsync gnome-themes-extra makemkv-oss makemkv-bin nautilus onlyoffice-desktopeditors \
-picard sound-juicer vlc acpid gnome-shell-extension-dash-to-panel gnome-shell-extension-arc-menu gnome-session xrdp)
+picard sound-juicer vlc acpid gnome-shell-extension-dash-to-panel gnome-shell-extension-arc-menu gnome-session xfce4 xrdp)
             for app in "${APPS[@]}"
             do
                 if is_this_installed "$app"
@@ -268,9 +277,11 @@ picard sound-juicer vlc acpid gnome-shell-extension-dash-to-panel gnome-shell-ex
                     apt-get purge "$app" -y
                 fi
             done
+            remove_firefox_snap
             apt-get autoremove -y
             systemctl set-default multi-user
             add-apt-repository --remove ppa:heyarje/makemkv-beta -y
+            rm -f /etc/apt/sources.list.d/onlyoffice-desktopeditors.list
             apt-get update -q4 & spinner_loading
             rm -f /etc/polkit-1/localauthority/50-local.d/46-allow-update-repo.pkla
             rm -f /etc/polkit-1/localauthority/50-local.d/allow-update-repo.pkla
