@@ -557,7 +557,7 @@ print_text_in_color "$ICyan" "Setting up Talk recording..."
 
 # Pull and start
 docker pull ghcr.io/nextcloud-releases/aio-talk-recording:latest
-docker run -t -d -p "$TURN_RECORDING_HOST":"$TURN_RECORDING_HOST_PORT":"$TURN_RECORDING_HOST_PORT" \
+if ! docker run -t -d -p "$TURN_RECORDING_HOST":"$TURN_RECORDING_HOST_PORT":"$TURN_RECORDING_HOST_PORT" \
 --restart always \
 --name talk-recording \
 --label com.centurylinklabs.watchtower.enable=true \
@@ -569,6 +569,12 @@ docker run -t -d -p "$TURN_RECORDING_HOST":"$TURN_RECORDING_HOST_PORT":"$TURN_RE
 -e RECORDING_SECRET="${TURN_RECORDING_SECRET}" \
 -e INTERNAL_SECRET="${TURN_INTERNAL_SECRET}" \
 ghcr.io/nextcloud-releases/aio-talk-recording:latest
+then
+    msg_box "Failed to create the Talk recording container.
+
+Please report this issue here $ISSUES if you can't solve it yourself."
+    exit 1
+fi
 
 # Talk recording
 if [ -d "$NCPATH/apps/spreed" ]

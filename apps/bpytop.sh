@@ -46,7 +46,6 @@ fi
 if snap install bpytop
 then
     snap connect bpytop:mount-observe
-    snap connect bpytop:network-control
     snap connect bpytop:hardware-observe
     snap connect bpytop:system-observe
     snap connect bpytop:process-control
