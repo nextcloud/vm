@@ -316,16 +316,8 @@ then
 fi
 
 # Set secure permissions
-if [ ! -f "$SECURE" ]
-then
-    mkdir -p "$SCRIPTS"
-    download_script STATIC setup_secure_permissions_nextcloud
-    chmod +x "$SECURE"
-else
-    rm "$SECURE"
-    download_script STATIC setup_secure_permissions_nextcloud
-    chmod +x "$SECURE"
-fi
+download_script STATIC setup_secure_permissions_nextcloud
+chmod +x "$SECURE"
 
 # Root writes logs to $VMLOGS too, so it must not be owned by www-data
 if [ "$(stat -c %U "$VMLOGS")" != "root" ]
@@ -1332,10 +1324,9 @@ then
         then
             if [ -d /root/bwdata ]
             then
-                curl_to_dir "https://raw.githubusercontent.com/bitwarden/server/master/scripts" "bitwarden.sh" "/root"
-                chmod +x /root/bitwarden.sh
-                if [ -f /root/bitwarden.sh ]
+                if curl_to_dir "$BITWARDEN_REPO" "bitwarden.sh" "/root"
                 then
+                    chmod +x /root/bitwarden.sh
                     print_text_in_color "$IGreen" "Upgrading Bitwarden..."
                     sleep 2
                     yes no | bash /root/bitwarden.sh updateself
@@ -1343,11 +1334,10 @@ then
                 fi
             elif [ -d "$BITWARDEN_HOME"/bwdata ]
             then
-                curl_to_dir "https://raw.githubusercontent.com/bitwarden/server/master/scripts" "bitwarden.sh" "$BITWARDEN_HOME"
-                chown "$BITWARDEN_USER":"$BITWARDEN_USER" "$BITWARDEN_HOME"/bitwarden.sh
-                chmod +x "$BITWARDEN_HOME"/bitwarden.sh
-                if [ -f "$BITWARDEN_HOME"/bitwarden.sh ]
+                if curl_to_dir "$BITWARDEN_REPO" "bitwarden.sh" "$BITWARDEN_HOME"
                 then
+                    chown "$BITWARDEN_USER":"$BITWARDEN_USER" "$BITWARDEN_HOME"/bitwarden.sh
+                    chmod +x "$BITWARDEN_HOME"/bitwarden.sh
                     print_text_in_color "$IGreen" "Upgrading Bitwarden..."
                     sleep 2
                     yes no | sudo -u "$BITWARDEN_USER" bash "$BITWARDEN_HOME"/bitwarden.sh updateself
