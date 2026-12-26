@@ -180,7 +180,7 @@ Adding www-data to the docker group to grant access..."
 
 Please manually add www-data to the docker group:
   sudo usermod -aG docker www-data
-  sudo restart_webserver
+  sudo systemctl restart apache2
 
 Then run this script again."
         exit 1
@@ -355,7 +355,7 @@ APACHE_EXAPPS_CONF
 
 Manually enable it with:
   sudo a2enconf exapps-harp
-  sudo restart_webserver
+  sudo systemctl restart apache2
 
 Press OK to continue with daemon registration."
     else

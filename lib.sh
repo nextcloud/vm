@@ -244,6 +244,16 @@ appapi_install() {
     # ExApps API (AppAPI) - Docker daemon configuration
     APPAPI_DOCKER_DAEMON_NAME="docker_local_sock"
     APPAPI_HARP_DAEMON_NAME="harp_proxy_host"
+    # AppAPI test application URLs
+    TEST_APP_URLS=(
+        "https://raw.githubusercontent.com/nextcloud/test-deploy/main/appinfo/info.xml"
+        "https://raw.githubusercontent.com/nextcloud/app-skeleton-python/main/appinfo/info.xml"
+    )
+    # Nextcloud only knows the commands below while the app is enabled
+    if ! is_app_enabled app_api
+    then
+        return
+    fi
     # Get list of existing AppAPI daemons from table format output
     # Parses the table: extracts Name column (field 3), filters out header and empty names, removes duplicates.
     # Adds basic validation so that if the output format changes and no table rows are found, DAEMON_LIST is empty.
@@ -256,11 +266,6 @@ appapi_install() {
     fi
     # Get list of all External Apps
     EXAPPS_LIST=$(nextcloud_occ app_api:app:list 2>/dev/null | grep " (.*): " | cut -d ' ' -f1 || true)
-    # AppAPI test application URLs
-    TEST_APP_URLS=(
-        "https://raw.githubusercontent.com/nextcloud/test-deploy/main/appinfo/info.xml"
-        "https://raw.githubusercontent.com/nextcloud/app-skeleton-python/main/appinfo/info.xml"
-    )
 }
 
 # Function to clean up test app for AppAPI
