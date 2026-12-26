@@ -29,8 +29,6 @@ then
 else
     # Ask for removal or reinstallation
     reinstall_remove_menu "$SCRIPT_NAME"
-    # Remove Apache mod config
-    rm -f "$GEOBLOCK_MOD_CONF"
     # Remove old database files
     find /var/scripts -type f -regex \
 "$SCRIPTS/202[0-9]-[01][0-9]-Maxmind-Country-IPv[46]\.dat" -delete
@@ -69,12 +67,12 @@ else
         a2disconf geoblock
         rm -f "$GEOBLOCK_MOD_CONF"
     fi
+    check_command systemctl restart apache2
     # Show successful uninstall if applicable
     removal_popup "$SCRIPT_NAME"
     # Make sure it's clean from unused packages and files
     apt-get purge libmaxminddb0* libmaxminddb-dev* mmdb-bin* apache2-dev* -y
     apt-get autoremove -y
-    check_command systemctl restart apache2
 fi
 
 # Download GeoIP Databases
@@ -302,6 +300,7 @@ cat << GEOBLOCKALLOW_CREATE >> "$GEOBLOCK_MOD_CONF"
 
   # Specifically allow this
   Allow from 127.0.0.1/8
+  Allow from ::1
   Allow from 192.168.0.0/16
   Allow from 172.16.0.0/12
   Allow from 10.0.0.0/8

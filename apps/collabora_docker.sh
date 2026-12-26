@@ -35,17 +35,6 @@ else
     removal_popup "$SCRIPT_NAME"
 fi
 
-# Check if EuroOffice (or the legacy OnlyOffice) is previously installed
-# If yes, then stop and prune the docker container
-if does_this_docker_exist 'ghcr.io/euro-office/documentserver' || does_this_docker_exist 'onlyoffice/documentserver'
-then
-    # Removal (also cleans up a legacy OnlyOffice install)
-    remove_eurooffice_docker
-fi
-
-# Remove all office apps
-remove_all_office_apps
-
 # Ask for the domain for Collabora
 SUBDOMAIN=$(input_box_flow "Collabora subdomain e.g: office.yourdomain.com
 
@@ -106,6 +95,17 @@ cpu_check 2 Collabora
 
 # Check if Nextcloud is installed with TLS
 check_nextcloud_https "Collabora (Docker)"
+
+# Check if EuroOffice (or the legacy OnlyOffice) is previously installed
+# If yes, then stop and prune the docker container
+if does_this_docker_exist 'ghcr.io/euro-office/documentserver' || does_this_docker_exist 'onlyoffice/documentserver'
+then
+    # Removal (also cleans up a legacy OnlyOffice install)
+    remove_eurooffice_docker
+fi
+
+# Remove all office apps
+remove_all_office_apps
 
 # Install Docker
 install_docker
