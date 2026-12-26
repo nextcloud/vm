@@ -1430,6 +1430,7 @@ fi
 if [ -f "$BACKUP/enabled_apps_before_upgrade.txt" ]
 then
     print_text_in_color "$ICyan" "Attempting to re-enable previously enabled apps..."
+    ENABLED_APPS=$(nextcloud_occ_no_check app:list --enabled | sed '\|Disabled|,$d' | awk '{print$2}' | tr -d ':')
     while IFS= read -r app
     do
         # Skip empty lines
@@ -1440,7 +1441,7 @@ then
         # Check if app directory exists and try to enable it
         if [ -d "$NC_APPS_PATH/$app" ]
         then
-            if ! is_app_enabled "$app"
+            if ! grep -qx "$app" <<< "$ENABLED_APPS"
             then
                 if nextcloud_occ_no_check app:enable "$app" >/dev/null 2>&1
                 then
