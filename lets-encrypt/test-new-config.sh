@@ -75,6 +75,11 @@ else
     a2ensite "$TLS_CONF"
     a2ensite "$HTTP_CONF"
     a2ensite 000-default.conf
+    # Apache can't start with the old settings either if the new port is already in use
+    if [ -n "$2" ]
+    then
+        sed -i "\|^Listen $2$|d" /etc/apache2/ports.conf
+    fi
     check_command restart_webserver
     msg_box "Couldn't load new config, reverted to old settings. Self-signed TLS is OK!"
     exit 1

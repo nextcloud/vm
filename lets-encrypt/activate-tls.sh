@@ -256,16 +256,18 @@ ${NONO_PORTS[*]}"
             while :
             do
                 DEDYNPORT=$(input_box_flow "Please choose which port you want between 1024 - 49151.\n\nPlease remember to open this port in your firewall.")
-                if (("$DEDYNPORT" >= 1024 && "$DEDYNPORT" <= 49151))
+                if [[ "$DEDYNPORT" =~ ^[1-9][0-9]*$ ]] && (("$DEDYNPORT" >= 1024 && "$DEDYNPORT" <= 49151))
                 then
                     if check_nono_ports "$DEDYNPORT"
                     then
                         print_text_in_color "$ICyan" "Changing to port $DEDYNPORT for public access..."
                         # Main port
                         sed -i "s|VirtualHost \*:443|VirtualHost \*:$DEDYNPORT|g" "$tls_conf"
+                        NEW_PORT=""
                         if ! grep -q "Listen $DEDYNPORT" /etc/apache2/ports.conf
                         then
                             echo "Listen $DEDYNPORT" >> /etc/apache2/ports.conf
+                            NEW_PORT="$DEDYNPORT"
                         fi
                         # HTTP redirect
                         if ! grep -q '{HTTP_HOST}':"$DEDYNPORT" "$tls_conf"
@@ -273,7 +275,7 @@ ${NONO_PORTS[*]}"
                             sed -i "s|{HTTP_HOST}|{HTTP_HOST}:$DEDYNPORT|g" "$tls_conf"
                         fi
                         # Test everything
-                        check_command bash "$SCRIPTS/test-new-config.sh" "$TLSDOMAIN.conf"
+                        check_command bash "$SCRIPTS/test-new-config.sh" "$TLSDOMAIN.conf" "$NEW_PORT"
                         check_command restart_webserver
                         msg_box "Congrats! You should now be able to access Nextcloud publicly on: https://$TLSDOMAIN:$DEDYNPORT, after you opened port $DEDYNPORT in your firewall."
                         break

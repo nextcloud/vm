@@ -109,7 +109,7 @@ Please mount one with the SMB Mount script from the Additional Apps Menu \
 or with the BTRFS Mount script or NTFS Mount script from the Not-Supported Menu."
     exit 1
 fi
-BACKUP_MOUNTS="$(echo -e "$BACKUP_MOUNTS" | grep -v "$DAILY_BACKUP_MOUNTPOINT")"
+BACKUP_MOUNTS="$(echo -e "$BACKUP_MOUNTS" | grep -vxF "$DAILY_BACKUP_MOUNTPOINT")"
 mapfile -t BACKUP_MOUNTS <<< "$BACKUP_MOUNTS"
 for drive in "${BACKUP_MOUNTS[@]}"
 do

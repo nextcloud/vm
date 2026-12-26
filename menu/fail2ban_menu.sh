@@ -58,21 +58,22 @@ case "$choice" in
         if is_this_installed fail2ban && [ -f "/etc/fail2ban/filter.d/nextcloud.conf" ]
         then
             UNBANIP="$(input_box_flow 'Enter the IP address that you want to unban.')"
-            if ! iptables -L -n | grep -q "$UNBANIP"
+            # This looks in every jail, and prints how many of them had the address. With --all it would unban everybody
+            UNBANNED=0
+            if [[ "$UNBANIP" != -* ]]
+            then
+                UNBANNED="$(fail2ban-client unban "$UNBANIP")"
+            fi
+            if [ "$UNBANNED" = "0" ]
             then
                 msg_box "It seems that $UNBANIP isn't banned. Please run the Fail2ban statuscheck to check currently banned IP addresses." "$SUBTITLE"
                 run_script MENU fail2ban_menu
+            elif check_if_number "$UNBANNED"
+            then
+                msg_box "$UNBANIP was successfully removed from the block list!" "$SUBTITLE"
             else
-                if fail2ban-client set nextcloud unbanip "$UNBANIP" >/dev/null 2>&1
-                then
-                    msg_box "$UNBANIP was successfully removed from the Nextcloud block list!" "$SUBTITLE"
-                elif fail2ban-client set sshd unbanip "$UNBANIP" >/dev/null 2>&1
-                then
-                    msg_box "$UNBANIP was successfully removed from the SSH block list!" "$SUBTITLE"
-                else
-                    msg_box "It seems like something went wrong, please report this issue to $ISSUES." "$SUBTITLE"
-                    exit
-                fi
+                msg_box "It seems like something went wrong, please report this issue to $ISSUES." "$SUBTITLE"
+                exit
             fi
         else
             msg_box "Fail2ban isn't installed. Please run 'sudo bash /var/scripts/menu.sh' to install it." "$SUBTITLE"

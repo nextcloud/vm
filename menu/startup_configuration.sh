@@ -100,11 +100,15 @@ the server will be rebooted. After the reboot, please login as usual and run thi
         else
             if dpkg-reconfigure tzdata
             then
+                # timedatectl shows the old timezone until this service starts again
+                systemctl try-restart systemd-timedated
                 # Change timezone in php and logging if the startup script not exists
                 if ! [ -f "$SCRIPTS/nextcloud-startup-script.sh" ]
                 then
                     # Change timezone in PHP
-                    sed -i "s|;date.timezone.*|date.timezone = $(timedatectl show -p Timezone --value)|g" "$PHP_INI"
+                    check_php
+                    sed -i "s|^[[:blank:]]*;\?[[:blank:]]*date\.timezone[[:blank:]]*=.*|date.timezone = $(timedatectl show -p Timezone --value)|g" "$PHP_INI"
+                    check_command systemctl restart php"$PHPVER"-fpm.service
 
                     # Change timezone for logging
                     nextcloud_occ config:system:set logtimezone --value="$(timedatectl show -p Timezone --value)"
