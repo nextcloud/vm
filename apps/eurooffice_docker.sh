@@ -135,7 +135,13 @@ EUROOFFICE_SECRET="$(gen_passwd "$((64 + SHUF))" "a-zA-Z0-9")"
 
 # Install EuroOffice docker
 docker pull ghcr.io/euro-office/documentserver:latest
-docker run -i -t -d -p 127.0.0.3:9090:80 -e JWT_ENABLED=true -e JWT_HEADER=AuthorizationJwt -e JWT_SECRET="$EUROOFFICE_SECRET" --restart always --name eurooffice ghcr.io/euro-office/documentserver
+if ! docker run -i -t -d -p 127.0.0.3:9090:80 -e JWT_ENABLED=true -e JWT_HEADER=AuthorizationJwt -e JWT_SECRET="$EUROOFFICE_SECRET" --restart always --name eurooffice ghcr.io/euro-office/documentserver
+then
+    msg_box "Failed to create the EuroOffice container.
+
+Please report this issue here $ISSUES if you can't solve it yourself."
+    exit 1
+fi
 
 # Install apache2
 install_if_not apache2
