@@ -352,7 +352,10 @@ bash $SCRIPTS/additional_apps.sh
 
 ### Change passwords
 # CLI USER
-UNIXUSER="$(getent group sudo | cut -d: -f4 | cut -d, -f1)"
+if [ -z "$UNIXUSER" ]
+then
+    UNIXUSER="$(getent group sudo | cut -d: -f4 | cut -d, -f1)"
+fi
 if [[ "$UNIXUSER" != "ncadmin" ]]
 then
    print_text_in_color "$ICyan" "No need to change password for CLI user '$UNIXUSER' since it's not the default user."
