@@ -140,6 +140,21 @@ notify_admin_gui \
 You will be notified when the update is done.
 Please don't shutdown or restart your server until then."
 
+# Check if /boot is filled more than 90% and exit the script if that's
+# the case since we don't want to end up with a broken system
+if [ -d /boot ]
+then
+    if [[ "$(df -h | grep -m 1 /boot | awk '{print $5}' | cut -d "%" -f1)" -gt 90 ]]
+    then
+        msg_box "It seems like your boot drive is more than 90% full. \
+You can't proceed to upgrade, as it would likely break your system.
+
+To be able to proceed with the update you need to delete some old Linux kernels. If you need support, please visit:
+https://shop.hanssonit.se/product/premium-support-per-30-minutes/"
+        exit
+    fi
+fi
+
 # Create a snapshot before doing anything else
 check_free_space
 if ! [ -f "$SCRIPTS/nextcloud-startup-script.sh" ] && (does_snapshot_exist "NcVM-startup" \
@@ -204,21 +219,6 @@ It should then start working again."
     fi
     sudo -u www-data php "$NCPATH"/occ maintenance:mode --off
     start_if_stopped docker
-fi
-
-# Check if /boot is filled more than 90% and exit the script if that's
-# the case since we don't want to end up with a broken system
-if [ -d /boot ]
-then
-    if [[ "$(df -h | grep -m 1 /boot | awk '{print $5}' | cut -d "%" -f1)" -gt 90 ]]
-    then
-        msg_box "It seems like your boot drive is more than 90% full. \
-You can't proceed to upgrade, as it would likely break your system.
-
-To be able to proceed with the update you need to delete some old Linux kernels. If you need support, please visit:
-https://shop.hanssonit.se/product/premium-support-per-30-minutes/"
-        exit
-    fi
 fi
 
 # Remove leftovers
@@ -1101,7 +1101,7 @@ check_command mkdir "$NEW_NEXTCLOUD"/nextcloud
 # The site is down until "Start Apache2" below, so bring it back when the update stops before that
 # shellcheck disable=2329
 update_stopped() {
-    local message
+    local message old_version_kept
     if [ ! -d "$NEW_NEXTCLOUD"/nextcloud ]
     then
         # The database may be upgraded already, so the old version can't run any more
@@ -1113,16 +1113,23 @@ Your backups are in $BACKUP, or were moved to $BACKUP-OLD."
     else
         message="Nextcloud was not updated, you still have version $CURRENTVERSION. \
 Please check if the disk is full, and run the update by hand to see what went wrong."
+        old_version_kept=1
     fi
     # Stopped between the two moves below, so put the old version back
     if [ -d "$NEW_NEXTCLOUD"/nextcloud ] && ls -d "$NEW_NEXTCLOUD"/old >/dev/null 2>&1 && ! mv -T "$NEW_NEXTCLOUD"/old "$NCPATH"
     then
         message+=" The old version could not be put back, it is in $NEW_NEXTCLOUD/old."
+        old_version_kept=""
     else
         rm -rf "$NEW_NEXTCLOUD"
         rm -f "$HTML/$STABLEVERSION.tar.bz2"
     fi
     start_if_stopped apache2 || message+=" Apache could not be started, please check 'systemctl status apache2'."
+    # The old version runs again, so the next update can replace the snapshot
+    if [ -n "$SNAPSHOT_EXISTS" ] && [ -n "$old_version_kept" ]
+    then
+        lvrename /dev/ubuntu-vg/NcVM-snapshot-pending /dev/ubuntu-vg/NcVM-snapshot
+    fi
     notify_admin_gui "Nextcloud update failed!" "$message"
     msg_box "$message"
 }
