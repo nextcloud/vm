@@ -145,9 +145,8 @@ fi
 if zpool list -v | grep "$DEVTYPE"
 then
     # Import disk by actual name
-    check_command partprobe -s
-    zpool export $POOLNAME
-    zpool import -d /dev/disk/by-id $POOLNAME
+    # by-id is empty on VMware without disk.EnableUUID
+    check_command zpool_reimport /dev/disk/by-id /dev/disk/by-path
 fi
 
 # Success!
