@@ -133,6 +133,16 @@ echo "alias run_update_nextcloud='bash /var/scripts/update.sh'"
 } > /root/.bash_aliases
 fi
 
+# Bitwarden stops together with Docker, so it has to start together with it too
+if [ "$(systemctl is-enabled bitwarden 2>/dev/null)" = "enabled" ]
+then
+    if grep -qs "^WantedBy=multi-user\.target$" /etc/systemd/system/bitwarden.service
+    then
+        sed -i --follow-symlinks "s|^WantedBy=multi-user\.target$|& docker.service|" /etc/systemd/system/bitwarden.service
+    fi
+    systemctl add-wants docker.service bitwarden.service
+fi
+
 # Inform about started update
 notify_admin_gui \
 "Update script started!" \
