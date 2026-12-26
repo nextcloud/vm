@@ -58,7 +58,71 @@ then
 else
     # Ask for removal or reinstallation
     reinstall_remove_menu "$SCRIPT_NAME"
+fi
 
+# Choose deployment method before anything is changed
+if [ "$REINSTALL_REMOVE" != "Uninstall" ]
+then
+    # Detect GPU support
+    COMPUTE_DEVICE="cpu"
+    GPU_INFO=""
+
+    # Check for NVIDIA GPU (CUDA)
+    if command -v nvidia-smi &>/dev/null
+    then
+        if nvidia-smi &>/dev/null
+        then
+            COMPUTE_DEVICE="cuda"
+            GPU_INFO="NVIDIA GPU detected (CUDA support available)"
+        fi
+    fi
+
+    # Check for AMD GPU (ROCm) - only if CUDA not found
+    if [ "$COMPUTE_DEVICE" = "cpu" ] && [ -d "/opt/rocm" ]
+    then
+        if command -v rocm-smi &>/dev/null
+        then
+            COMPUTE_DEVICE="rocm"
+            GPU_INFO="AMD GPU detected (ROCm support available)"
+        fi
+    fi
+
+    choice=$(whiptail --title "$TITLE" --menu \
+"Choose a deployment method for AppAPI:
+
+HaRP (Requires public domain):
+  • Requires reverse proxy configuration and a publicly accessible Nextcloud URL
+  • Best performance
+  • Nextcloud 32+ only!
+  • Direct communication between browser and ExApps
+  • Built-in brute-force protection
+
+Docker Socket (Local installations):
+  • Good for local-only installations without external access
+  • Direct Docker socket access
+  • No additional containers needed
+  • Less secure than HaRP
+
+${GPU_INFO:-No GPU detected - CPU will be used}" "$WT_HEIGHT" "$WT_WIDTH" 4 \
+"HaRP" "Modern proxy-based deployment" \
+"Docker Socket" "Direct socket access (simpler)" \
+"Cancel" "Exit without changes" 3>&1 1>&2 2>&3)
+
+    case "$choice" in
+        "HaRP")
+            DEPLOY_METHOD="harp"
+            ;;
+        "Docker Socket")
+            DEPLOY_METHOD="socket"
+            ;;
+        *)
+            exit 0
+            ;;
+    esac
+fi
+
+if [ -n "$REINSTALL_REMOVE" ]
+then
     # Unregister all External Apps, a daemon can only be unregistered without them
     if [ -n "$EXAPPS_LIST" ]
     then
@@ -180,37 +244,13 @@ Adding www-data to the docker group to grant access..."
 
 Please manually add www-data to the docker group:
   sudo usermod -aG docker www-data
-  sudo restart_webserver
+  sudo systemctl restart apache2
 
 Then run this script again."
         exit 1
     fi
 
     print_text_in_color "$IGreen" "Successfully granted Docker access to www-data user."
-fi
-
-# Detect GPU support
-COMPUTE_DEVICE="cpu"
-GPU_INFO=""
-
-# Check for NVIDIA GPU (CUDA)
-if command -v nvidia-smi &>/dev/null
-then
-    if nvidia-smi &>/dev/null
-    then
-        COMPUTE_DEVICE="cuda"
-        GPU_INFO="NVIDIA GPU detected (CUDA support available)"
-    fi
-fi
-
-# Check for AMD GPU (ROCm) - only if CUDA not found
-if [ "$COMPUTE_DEVICE" = "cpu" ] && [ -d "/opt/rocm" ]
-then
-    if command -v rocm-smi &>/dev/null
-    then
-        COMPUTE_DEVICE="rocm"
-        GPU_INFO="AMD GPU detected (ROCm support available)"
-    fi
 fi
 
 # Enable app_api if not enabled
@@ -223,40 +263,6 @@ then
         exit 1
     fi
 fi
-
-# Choose deployment method
-choice=$(whiptail --title "$TITLE" --menu \
-"Choose a deployment method for AppAPI:
-
-HaRP (Requires public domain):
-  • Requires reverse proxy configuration and a publicly accessible Nextcloud URL
-  • Best performance
-  • Nextcloud 32+ only!
-  • Direct communication between browser and ExApps
-  • Built-in brute-force protection
-
-Docker Socket (Local installations):
-  • Good for local-only installations without external access
-  • Direct Docker socket access
-  • No additional containers needed
-  • Less secure than HaRP
-
-${GPU_INFO:-No GPU detected - CPU will be used}" "$WT_HEIGHT" "$WT_WIDTH" 4 \
-"HaRP" "Modern proxy-based deployment" \
-"Docker Socket" "Direct socket access (simpler)" \
-"Cancel" "Exit without changes" 3>&1 1>&2 2>&3)
-
-case "$choice" in
-    "HaRP")
-        DEPLOY_METHOD="harp"
-        ;;
-    "Docker Socket")
-        DEPLOY_METHOD="socket"
-        ;;
-    *)
-        exit 0
-        ;;
-esac
 
 # HaRP Deployment Method
 if [ "$DEPLOY_METHOD" = "harp" ]
@@ -355,7 +361,7 @@ APACHE_EXAPPS_CONF
 
 Manually enable it with:
   sudo a2enconf exapps-harp
-  sudo restart_webserver
+  sudo systemctl restart apache2
 
 Press OK to continue with daemon registration."
     else

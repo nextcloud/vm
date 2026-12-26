@@ -143,7 +143,7 @@ RemainAfterExit=true
 ExecStop=$BITWARDEN_HOME/bitwarden.sh stop
 
 [Install]
-WantedBy=multi-user.target
+WantedBy=multi-user.target docker.service
 BITWARDEN_SERVICE
 
 # Set permissions and enable the service
