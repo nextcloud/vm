@@ -34,6 +34,17 @@ then
 else
     # Ask for removal or reinstallation
     reinstall_remove_menu "$SCRIPT_NAME"
+fi
+
+# Check if version tag is available before anything is removed
+if [ "$REINSTALL_REMOVE" != "Uninstall" ] && [ -z "$FULLTEXTSEARCH_IMAGE_NAME_LATEST_TAG" ]
+then
+    msg_box "The Elasticsearch version tag is not available, please report this to $ISSUES"
+    exit 1
+fi
+
+if [ -n "$REINSTALL_REMOVE" ]
+then
     # Remove live service
     systemctl stop "$FULLTEXTSEARCH_SERVICE"
     systemctl disable "$FULLTEXTSEARCH_SERVICE"
@@ -76,13 +87,6 @@ else
     rm -rf "$FULLTEXTSEARCH_DIR"
     # Show successful uninstall if applicable
     removal_popup "$SCRIPT_NAME"
-fi
-
-# Check if version tag is available
-if [ -z "$FULLTEXTSEARCH_IMAGE_NAME_LATEST_TAG" ]
-then
-    msg_box "The Elasticsearch version tag is not available, please report this to $ISSUES"
-    exit 1
 fi
 
 # Test RAM size (6GB min) + CPUs (min 2)
@@ -174,7 +178,13 @@ YML_DOCKER_COMPOSE
 
 # Start the docker image
 cd "$FULLTEXTSEARCH_DIR"
-docker compose up -d
+if ! docker compose up -d
+then
+    msg_box "Failed to create the ElasticSearch container.
+
+Please report this issue here $ISSUES if you can't solve it yourself."
+    exit 1
+fi
 
 # Check if online
 until curl -sS "http://elastic:$ELASTIC_USER_PASSWORD@localhost:9200/_cat/health?h=status" | grep -q "green\|yellow"

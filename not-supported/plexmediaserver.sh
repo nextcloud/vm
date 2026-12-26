@@ -118,7 +118,7 @@ docker pull plexinc/pms-docker
 # Create Plex
 # Plex needs ports: 32400/tcp 3005/tcp 8324/tcp 32469/tcp 1900/udp 32410/udp 32412/udp 32413/udp 32414/udp
 print_text_in_color "$ICyan" "Installing Plex Media Server..."
-docker run \
+if ! docker run \
 --name plex \
 --restart always \
 --network=host \
@@ -130,6 +130,12 @@ docker run \
 "${MOUNTS[@]}" \
 "${DRI_DEVICE[@]}" \
 plexinc/pms-docker
+then
+    msg_box "Failed to create the Plex container.
+
+Please report this issue here $ISSUES if you can't solve it yourself."
+    exit 1
+fi
 
 # Add prune command
 add_dockerprune
