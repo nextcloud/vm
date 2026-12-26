@@ -17,8 +17,6 @@ NCPATH="$HTML"/nextcloud
 POOLNAME=ncdata
 NCDATA=/mnt/"$POOLNAME"
 SNAPDIR=/var/snap/spreedme
-GPGDIR=/tmp/gpg
-SHA256_DIR=/tmp/sha256
 BACKUP=/mnt/NCBACKUP
 NC_APPS_PATH=$NCPATH/apps
 VMLOGS=/var/log/nextcloud
@@ -484,6 +482,9 @@ download_geoip_mmdb() {
     if ! curl -sfL https://ipinfo.io/data/free/country.mmdb?token="$x8v8GyVQg2UejdPh" -o "$GEOBLOCK_DIR"/IPInfo-Country.mmdb.new
     then
         print_text_in_color "$IRed" "Failed downloading GeoIP database from IPInfo, trying plan B..."
+        # Docker first, so that the file below only exists while it is needed
+        install_docker
+        MAXMIND_ENV="$(mktemp)" || return 1
         export MwKfcYATm43NMT
         export i9HL69SLnp4ymy
         {
@@ -493,20 +494,19 @@ download_geoip_mmdb() {
         echo "GEOIPUPDATE_FREQUENCY=0"
         echo "GEOIPUPDATE_PRESERVE_FILE_TIMES=1"
         echo "GEOIPUPDATE_VERBOSE=1"
-        } > /tmp/dockerenv
+        } > "$MAXMIND_ENV"
         unset MwKfcYATm43NMT
         unset i9HL69SLnp4ymy
-        install_docker
-        if docker run --name maxmind --env-file /tmp/dockerenv -v "$GEOBLOCK_DIR":"$GEOBLOCK_DIR" ghcr.io/maxmind/geoipupdate
+        if docker run --name maxmind --env-file "$MAXMIND_ENV" -v "$GEOBLOCK_DIR":"$GEOBLOCK_DIR" ghcr.io/maxmind/geoipupdate
         then
             docker rm -f maxmind
-            rm -f /tmp/dockerenv
+            rm -f "$MAXMIND_ENV"
             # Since only one mmdb file can exist at the same time due to Apache "if" confitions, remove IPInfos config
             rm -f "$GEOBLOCK_DIR"/IPInfo-Country.mmdb
             print_text_in_color "$IGreen" "Maxmind GeoIP database downloaded!"
         else
             docker rm -f maxmind
-            rm -f /tmp/dockerenv
+            rm -f "$MAXMIND_ENV"
             print_text_in_color "$IRed" "Rate limit for Maxmind GeoIP database reached! Can't continue from here, please report this to $ISSUES"
             unset x8v8GyVQg2UejdPh
             return 1
@@ -1522,9 +1522,10 @@ else
 fi
 # Checksum of the downloaded file
 print_text_in_color "$ICyan" "Checking SHA256 checksum..."
-mkdir -p "$SHA256_DIR"
+SHA256_DIR="$(mktemp -d)" || exit 1
 curl_to_dir "$NCREPO" "$STABLEVERSION.tar.bz2.sha256" "$SHA256_DIR"
 SHA256SUM="$(tail "$SHA256_DIR"/"$STABLEVERSION".tar.bz2.sha256 | awk '{print$1}' | head -1)"
+rm -r "$SHA256_DIR"
 if ! echo "$SHA256SUM" "$STABLEVERSION.tar.bz2" | sha256sum -c
 then
     msg_box "The SHA256 checksums of $STABLEVERSION.tar.bz2 didn't match, please try again."
@@ -1533,12 +1534,11 @@ fi
 # integrity of the downloaded file
 print_text_in_color "$ICyan" "Checking GPG integrity..."
 install_if_not gnupg
-mkdir -p "$GPGDIR"
+GPGDIR="$(mktemp -d)" || exit 1
 curl_to_dir "$NCREPO" "$STABLEVERSION.tar.bz2.asc" "$GPGDIR"
 chmod -R 600 "$GPGDIR"
 gpg --keyserver hkp://keyserver.ubuntu.com --recv-keys "$OpenPGP_fingerprint"
 gpg --verify "$GPGDIR/$STABLEVERSION.tar.bz2.asc" "$HTML/$STABLEVERSION.tar.bz2"
-rm -r "$SHA256_DIR"
 rm -r "$GPGDIR"
 rm -f releases
 }
@@ -2043,14 +2043,16 @@ then
 fi
 if [[ "$CURRENTVERSION" = "$3" ]]
 then
-    curl_to_dir "https://patch-diff.githubusercontent.com/raw/nextcloud/${2}/pull" "${1}.patch" "/tmp"
+    PATCH_DIR="$(mktemp -d)" || return 1
+    curl_to_dir "https://patch-diff.githubusercontent.com/raw/nextcloud/${2}/pull" "${1}.patch" "$PATCH_DIR"
     install_if_not git
     cd "${4}"
-    if git apply --check /tmp/"${1}".patch >/dev/null 2>&1
+    if git apply --check "$PATCH_DIR/${1}.patch" >/dev/null 2>&1
     then
         print_text_in_color "$IGreen" "Applying patch https://github.com/nextcloud/${2}/pull/${1} ..."
-        git apply /tmp/"${1}".patch
+        git apply "$PATCH_DIR/${1}.patch"
     fi
+    rm -r "$PATCH_DIR"
 fi
 }
 

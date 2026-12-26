@@ -361,7 +361,8 @@ We please you to do the math yourself if the number is high enough for your setu
                 if ! pecl list | grep -q inotify
                 then
                     print_text_in_color "$ICyan" "Installing the PHP inotify extension..."
-                    yes no | pecl install inotify
+                    PECL_DIR="$(mktemp -d)" && yes no | TMPDIR="$PECL_DIR" pecl install inotify
+                    rm -rf "$PECL_DIR"
                     local INOTIFY_INSTALL=1
                 fi
                 # Enable Inotify
