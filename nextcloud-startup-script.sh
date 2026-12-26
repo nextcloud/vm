@@ -315,7 +315,7 @@ When the setup is done, the server will automatically reboot.
 Please report any issues to: $ISSUES"
 
 # Change timezone in PHP
-sed -i "s|;date.timezone.*|date.timezone = $(timedatectl show -p Timezone --value)|g" "$PHP_INI"
+sed -i "s|^[[:blank:]]*;\?[[:blank:]]*date\.timezone[[:blank:]]*=.*|date.timezone = $(timedatectl show -p Timezone --value)|g" "$PHP_INI"
 
 # Change timezone for logging
 nextcloud_occ config:system:set logtimezone --value="$(timedatectl show -p Timezone --value)"
