@@ -476,6 +476,7 @@ download_geoip_mmdb() {
     fi
 
     # Download or update current GeoIP DB
+    mkdir -p "$GEOBLOCK_DIR"
     maxmind_geoip
     export x8v8GyVQg2UejdPh
     print_text_in_color "$ICyan" "Downloading latest GeoIP database from https://ipinfo.io..."
