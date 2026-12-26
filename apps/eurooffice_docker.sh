@@ -42,32 +42,6 @@ else
     removal_popup "$SCRIPT_NAME"
 fi
 
-# Check if collabora is installed and remove every trace of it
-if does_this_docker_exist 'collabora/code'
-then
-    # Removal
-    remove_collabora_docker
-fi
-
-# Remove all office apps
-remove_all_office_apps
-
-# Check if apache2 evasive-mod is enabled and disable it because of compatibility issues
-if [ "$(apache2ctl -M | grep evasive)" != "" ]
-then
-    msg_box "We noticed that 'mod_evasive' is installed which is the DDOS protection for webservices. \
-It has compatibility issues with EuroOffice and you can now choose to disable it."
-    if ! yesno_box_yes "Do you want to disable DDOS protection?"
-    then
-        print_text_in_color "$ICyan" "Keeping mod_evasive active."
-    else
-        a2dismod evasive
-        # a2dismod mod-evasive # not needed, but existing in the Extra Security script.
-        apt-get purge libapache2-mod-evasive -y
-	systemctl restart apache2
-    fi
-fi
-
 # Ask for the domain for EuroOffice
 SUBDOMAIN=$(input_box_flow "EuroOffice subdomain e.g: office.yourdomain.com
 NOTE: This domain must be different than your Nextcloud domain. \
@@ -126,6 +100,32 @@ cpu_check 2 EuroOffice
 
 # Check if Nextcloud is installed with TLS
 check_nextcloud_https "EuroOffice (Docker)"
+
+# Check if collabora is installed and remove every trace of it
+if does_this_docker_exist 'collabora/code'
+then
+    # Removal
+    remove_collabora_docker
+fi
+
+# Remove all office apps
+remove_all_office_apps
+
+# Check if apache2 evasive-mod is enabled and disable it because of compatibility issues
+if [ "$(apache2ctl -M | grep evasive)" != "" ]
+then
+    msg_box "We noticed that 'mod_evasive' is installed which is the DDOS protection for webservices. \
+It has compatibility issues with EuroOffice and you can now choose to disable it."
+    if ! yesno_box_yes "Do you want to disable DDOS protection?"
+    then
+        print_text_in_color "$ICyan" "Keeping mod_evasive active."
+    else
+        a2dismod evasive
+        # a2dismod mod-evasive # not needed, but existing in the Extra Security script.
+        apt-get purge libapache2-mod-evasive -y
+	systemctl restart apache2
+    fi
+fi
 
 # Install Docker
 install_docker
