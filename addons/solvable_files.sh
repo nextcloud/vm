@@ -83,10 +83,8 @@ correct_mtime() {
             if [ "$newdate" == "-" ]
             then
                 newdate=$(stat -c "%z" "$filepath")
-                touch -c -d "$newdate" "$filepath"
-            else
-                touch -c "$filepath"
             fi
+            touch -c -d "$newdate" "$filepath"
             echo mtime for "$filepath" updated to "$(stat -c "%y" "$filepath")"
         elif [ ! -e "$filepath" ]
         then
