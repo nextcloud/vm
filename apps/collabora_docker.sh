@@ -112,7 +112,13 @@ install_docker
 
 # Install Collabora docker
 docker pull collabora/code:latest
-docker run -t -d -p 127.0.0.1:9980:9980 -e "aliasgroup1=https://$NCDOMAIN:443" --restart always --name code --cap-add MKNOD collabora/code
+if ! docker run -t -d -p 127.0.0.1:9980:9980 -e "aliasgroup1=https://$NCDOMAIN:443" --restart always --name code --cap-add MKNOD collabora/code
+then
+    msg_box "Failed to create the Collabora container.
+
+Please report this issue here $ISSUES if you can't solve it yourself."
+    exit 1
+fi
 
 # Install Apache2
 install_if_not apache2

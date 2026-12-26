@@ -178,7 +178,13 @@ YML_DOCKER_COMPOSE
 
 # Start the docker image
 cd "$FULLTEXTSEARCH_DIR"
-docker compose up -d
+if ! docker compose up -d
+then
+    msg_box "Failed to create the ElasticSearch container.
+
+Please report this issue here $ISSUES if you can't solve it yourself."
+    exit 1
+fi
 
 # Check if online
 until curl -sS "http://elastic:$ELASTIC_USER_PASSWORD@localhost:9200/_cat/health?h=status" | grep -q "green\|yellow"
