@@ -245,7 +245,7 @@ then
 fi
 
 # Mount the drive
-DRIVE_MOUNT="/tmp/backupdrive"
+DRIVE_MOUNT="/run/backupdrive"
 mkdir -p "$DRIVE_MOUNT"
 if mountpoint -q "$DRIVE_MOUNT"
 then
@@ -377,8 +377,8 @@ msg_box "We've implemented the option to test the extraction of the backup befor
 This can take a lot of time though and is because of that not the default."
 if yesno_box_no "Do you want to test the extraction of the backup nonetheless?"
 then
-    mkdir -p /tmp/borgextract
-    cd /tmp/borgextract
+    mkdir -p /run/borgextract
+    cd /run/borgextract
     if ! borg extract --dry-run --list "$BORG_REPO::$BORG_ARCHIVE"
     then
         msg_box "Some errors were reported while checking the archive extracting.\nCannot proceed."
@@ -410,7 +410,7 @@ then
 fi
 
 # Mount borg backup
-BORG_MOUNT=/tmp/borg
+BORG_MOUNT=/run/borg
 SYSTEM_DIR="$BORG_MOUNT/system"
 mkdir -p "$BORG_MOUNT"
 if ! borg mount "$BORG_REPO::$BORG_ARCHIVE" "$BORG_MOUNT"

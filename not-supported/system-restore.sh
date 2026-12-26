@@ -182,23 +182,23 @@ then
 fi
 
 # Check the boot mountpoint
-if mountpoint -q /tmp/borgboot
+if mountpoint -q /run/borgboot
 then
-    umount /tmp/borgboot
-    if mountpoint -q /tmp/borgboot
+    umount /run/borgboot
+    if mountpoint -q /run/borgboot
     then
-        msg_box "There is still something mounted on /tmp/borgboot. Cannot proceed."
+        msg_box "There is still something mounted on /run/borgboot. Cannot proceed."
         exit 1
     fi
 fi
 
 # Check the system mountpoint
-if mountpoint -q /tmp/borgsystem
+if mountpoint -q /run/borgsystem
 then
-    umount /tmp/borgsystem
-    if mountpoint -q /tmp/borgsystem
+    umount /run/borgsystem
+    if mountpoint -q /run/borgsystem
     then
-        msg_box "There is still something mounted on /tmp/borgsystem. Cannot proceed."
+        msg_box "There is still something mounted on /run/borgsystem. Cannot proceed."
         exit 1
     fi
 fi
@@ -212,12 +212,12 @@ fi
 # Check the ncdata mountpoint
 if [ -n "$NCDATA_PART_EXISTS" ]
 then
-    if mountpoint -q /tmp/borgncdata
+    if mountpoint -q /run/borgncdata
     then
-        umount /tmp/borgboot
-        if mountpoint -q /tmp/borgncdata
+        umount /run/borgncdata
+        if mountpoint -q /run/borgncdata
         then
-            msg_box "There is still something mounted on /tmp/borgncdata. Cannot proceed."
+            msg_box "There is still something mounted on /run/borgncdata. Cannot proceed."
             exit 1
         fi
     fi
@@ -353,8 +353,8 @@ This can take a lot of time though and is because of that not the default."
 if yesno_box_no "Do you want to test the extraction of the backup nonetheless?"
 then
     print_text_in_color "$ICyan" "Checking the system partition archive integrity. Please be patient!"
-    mkdir -p /tmp/borgextract
-    cd /tmp/borgextract
+    mkdir -p /run/borgextract
+    cd /run/borgextract
     if ! borg extract --dry-run --list "$BACKUP_TARGET_DIRECTORY::$SELECTED_ARCHIVE-NcVM-system-partition"
     then
         msg_box "Some errors were reported while checking the system partition archive integrity."
@@ -384,8 +384,8 @@ fi
 print_text_in_color "$ICyan" "Mounting all needed directories from the backup now. This can take a while..."
 
 # Mount system archive
-mkdir -p /tmp/borgsystem
-if ! borg mount "$BACKUP_TARGET_DIRECTORY::$SELECTED_ARCHIVE-NcVM-system-partition" /tmp/borgsystem
+mkdir -p /run/borgsystem
+if ! borg mount "$BACKUP_TARGET_DIRECTORY::$SELECTED_ARCHIVE-NcVM-system-partition" /run/borgsystem
 then
     msg_box "Something failed while mounting the system partition archive. Please try again."
     restore_original_state
@@ -393,11 +393,11 @@ then
 fi
 
 # Mount boot archive
-mkdir -p /tmp/borgboot
-if ! borg mount "$BACKUP_TARGET_DIRECTORY::$SELECTED_ARCHIVE-NcVM-boot-partition" /tmp/borgboot
+mkdir -p /run/borgboot
+if ! borg mount "$BACKUP_TARGET_DIRECTORY::$SELECTED_ARCHIVE-NcVM-boot-partition" /run/borgboot
 then
     msg_box "Something failed while mounting the boot partition archive. Please try again."
-    umount /tmp/borgsystem
+    umount /run/borgsystem
     restore_original_state
     exit 1
 fi
@@ -405,12 +405,12 @@ fi
 # Mount ncdata archive
 if [ -n "$NCDATA_ARCHIVE_EXISTS" ]
 then
-    mkdir -p /tmp/borgncdata
-    if ! borg mount "$BACKUP_TARGET_DIRECTORY::$SELECTED_ARCHIVE-NcVM-ncdata-partition" /tmp/borgncdata
+    mkdir -p /run/borgncdata
+    if ! borg mount "$BACKUP_TARGET_DIRECTORY::$SELECTED_ARCHIVE-NcVM-ncdata-partition" /run/borgncdata
     then
         msg_box "Something failed while mounting the ncdata partition archive. Please try again."
-        umount /tmp/borgsystem
-        umount /tmp/borgboot
+        umount /run/borgsystem
+        umount /run/borgboot
         restore_original_state
         exit 1
     fi
@@ -421,13 +421,13 @@ SYS_DRIVES=$(grep "^/dev/disk/by-" /etc/fstab | grep defaults | awk '{print $1}'
 mapfile -t SYS_DRIVES <<< "$SYS_DRIVES"
 for drive in "${SYS_DRIVES[@]}"
 do
-    if ! grep -q "$drive" /tmp/borgsystem/system/etc/fstab
+    if ! grep -q "$drive" /run/borgsystem/system/etc/fstab
     then
         msg_box "Cannot restore to this archive point since fstab entries are missing/not there.
 This might be because the archive was created on a different Ubuntu installation."
-        umount /tmp/borgsystem
-        umount /tmp/borgboot
-        umount /tmp/borgncdata &>/dev/null
+        umount /run/borgsystem
+        umount /run/borgboot
+        umount /run/borgncdata &>/dev/null
         restore_original_state
         exit 1
     fi
@@ -457,9 +457,9 @@ if ! yesno_box_no "Are you sure that you want to restore your system to the sele
 Please note that this will also restore the Bitwarden RS/Vaultwarden/Bitwarden database so newly created passwords that were created in the meantime since this backup will get deleted.
 If you select 'Yes', we will start the restore process!"
 then
-    umount /tmp/borgsystem
-    umount /tmp/borgboot
-    umount /tmp/borgncdata &>/dev/null
+    umount /run/borgsystem
+    umount /run/borgboot
+    umount /run/borgncdata &>/dev/null
     restore_original_state
     exit 1
 fi
@@ -486,22 +486,22 @@ systemctl stop postgresql
 # Restore the system partition
 print_text_in_color "$ICyan" "Restoring the files..."
 if ! rsync --archive --human-readable --delete --one-file-system \
--vv "${EXCLUDE_DIRS[@]}" /tmp/borgsystem/system/ /
+-vv "${EXCLUDE_DIRS[@]}" /run/borgsystem/system/ /
 then
     SYSTEM_RESTORE_FAILED=1
 fi
 
 # Restore the boot partition
-if ! rsync --archive --human-readable -vv --delete /tmp/borgboot/boot/ /boot
+if ! rsync --archive --human-readable -vv --delete /run/borgboot/boot/ /boot
 then
     if [ "$SYSTEM_RESTORE_FAILED" = 1 ]
     then
         msg_box "Something failed while restoring the system partition."
     fi
     msg_box "Something failed while restoring the boot partition."
-    umount /tmp/borgsystem
-    umount /tmp/borgboot
-    umount /tmp/borgncdata &>/dev/null
+    umount /run/borgsystem
+    umount /run/borgboot
+    umount /run/borgncdata &>/dev/null
     restore_original_state
     exit 1
 fi
@@ -509,9 +509,9 @@ fi
 if [ "$SYSTEM_RESTORE_FAILED" = 1 ]
 then
     msg_box "Something failed while restoring the system partition."
-    umount /tmp/borgsystem
-    umount /tmp/borgboot
-    umount /tmp/borgncdata &>/dev/null
+    umount /run/borgsystem
+    umount /run/borgboot
+    umount /run/borgncdata &>/dev/null
     restore_original_state
     exit 1
 fi
@@ -520,12 +520,12 @@ fi
 if [ -n "$NCDATA_ARCHIVE_EXISTS" ]
 then
     if ! rsync --archive --human-readable --delete --one-file-system \
--vv "${PREVIEW_EXCLUDED[@]}" /tmp/borgncdata/ncdata/ /mnt/ncdata
+-vv "${PREVIEW_EXCLUDED[@]}" /run/borgncdata/ncdata/ /mnt/ncdata
     then
         msg_box "Something failed while restoring the ncdata partition."
-        umount /tmp/borgsystem
-        umount /tmp/borgboot
-        umount /tmp/borgncdata
+        umount /run/borgsystem
+        umount /run/borgboot
+        umount /run/borgncdata
         restore_original_state
         exit 1
     fi
@@ -538,9 +538,9 @@ nextcloud_occ_no_check maintenance:mode --off
 start_if_stopped docker
 
 # Restore original state
-umount /tmp/borgsystem
-umount /tmp/borgboot
-umount /tmp/borgncdata &>/dev/null
+umount /run/borgsystem
+umount /run/borgboot
+umount /run/borgncdata &>/dev/null
 restore_original_state
 
 # Allow to reboot: recommended

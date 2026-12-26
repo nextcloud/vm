@@ -199,12 +199,12 @@ then
 fi
 
 # Check the mountpoint
-if mountpoint -q /tmp/borg
+if mountpoint -q /run/borg
 then
-    umount /tmp/borg
-    if mountpoint -q /tmp/borg
+    umount /run/borg
+    if mountpoint -q /run/borg
     then
-        msg_box "There is still something mounted on /tmp/borg. Cannot proceed."
+        msg_box "There is still something mounted on /run/borg. Cannot proceed."
         exit 1
     fi
 fi
@@ -250,8 +250,8 @@ fi
 
 # Mount the repository
 export BORG_PASSPHRASE="$ENCRYPTION_KEY"
-mkdir -p /tmp/borg
-borg mount "$choice" /tmp/borg
+mkdir -p /run/borg
+borg mount "$choice" /run/borg
 unset BORG_PASSPHRASE
 unset ENCRYPTION_KEY
 
@@ -278,14 +278,14 @@ list_format=user
 user_format=full name | mtime:15 | size:15 | owner:12 | group:12 | perm:12
 MC_INI
         # Show Midnight commander
-        mc /tmp/borg
+        mc /run/borg
 
         # Revert panel settings to MC
         echo "" > "/root/.config/mc/panels.ini"
     ;;
     "Webmin")
         msg_box "For showing your backups with Webmin, you should be able to access them by visiting in a Browser:
-https://$ADDRESS:10000/filemin/index.cgi?path=/tmp/borg \n
+https://$ADDRESS:10000/filemin/index.cgi?path=/run/borg \n
 If you haven't been logged in to Webmin, yet, you might need to log in first and open the link after you've done that.\n
 After you are done, just press [ENTER] here to unmount the backup again."
     ;;
@@ -293,7 +293,7 @@ After you are done, just press [ENTER] here to unmount the backup again."
         msg_box "For showing your backups with Remotedesktop, you need to connect to your server using an RDP client.
 After you are connected, open a terminal in the session and execute the following command \
 which should open the file manager with the correct location:\n
-xhost +si:localuser:root && sudo nautilus /tmp/borg \n
+xhost +si:localuser:root && sudo nautilus /run/borg \n
 After you are done, just press [ENTER] here to unmount the backup again."
     ;;
     *)
@@ -317,7 +317,7 @@ then
 fi
 
 # Unmount borg backup
-if ! umount /tmp/borg
+if ! umount /run/borg
 then
     msg_box "Could not unmount the backup archives."
 fi

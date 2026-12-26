@@ -254,9 +254,18 @@ if ! setup_restic_excludes; then
 fi
 
 # Configure retention policy
-BACKUP_RETENTION_DAILY=$(input_box_flow "Enter number of daily backups to keep:" "7")
-BACKUP_RETENTION_WEEKLY=$(input_box_flow "Enter number of weekly backups to keep:" "4")
-BACKUP_RETENTION_MONTHLY=$(input_box_flow "Enter number of monthly backups to keep:" "3")
+while :
+do
+    BACKUP_RETENTION_DAILY=$(input_box_flow "Enter number of daily backups to keep:" "7")
+    BACKUP_RETENTION_WEEKLY=$(input_box_flow "Enter number of weekly backups to keep:" "4")
+    BACKUP_RETENTION_MONTHLY=$(input_box_flow "Enter number of monthly backups to keep:" "3")
+    RETENTION="$BACKUP_RETENTION_DAILY $BACKUP_RETENTION_WEEKLY $BACKUP_RETENTION_MONTHLY"
+    if echo "$RETENTION" | grep -qE "^[0-9]{1,9} [0-9]{1,9} [0-9]{1,9}$" && echo "$RETENTION" | grep -q "[1-9]"
+    then
+        break
+    fi
+    msg_box "Please only enter numbers with up to nine digits, and at least one that isn't 0."
+done
 
 # Configure backup time
 if yesno_box_yes "Do you want to run the backup at the recommended time 4:00 AM?"
@@ -325,6 +334,14 @@ debug_mode
 # Check if root
 root_check
 
+# Only one backup at a time, they use the same folder
+exec 9> /run/restic-cloud-backup.lock
+if ! flock -n 9
+then
+    echo "Another backup is still running."
+    exit 1
+fi
+
 # Get database details
 ncdb
 
@@ -387,9 +404,26 @@ export RESTIC_PASSWORD="$RESTIC_PASSWORD"
     fi
 
     # Create backup directory
+    # Keep this path, the retention policy only counts backups that have the same one
     BACKUP_DIR="/tmp/nextcloud_backup"
     echo "\$(date '+%Y-%m-%d %H:%M:%S') Creating backup directory: \$BACKUP_DIR"
-    mkdir -p "\$BACKUP_DIR"
+    rm -rf "\$BACKUP_DIR"
+    if ! mkdir -m 700 "\$BACKUP_DIR"
+    then
+        notify_admin_gui "Restic backup failed!" "Could not create \$BACKUP_DIR."
+        exit 1
+    fi
+
+    # However the backup ends, bring the site back first and then tell the admins
+    finish_backup() {
+        sudo -u www-data php /var/www/nextcloud/occ maintenance:mode --off
+        rm -rf "\$BACKUP_DIR"
+        if [ -n "\${NOTIFICATION[*]}" ]
+        then
+            notify_admin_gui "\${NOTIFICATION[@]}"
+        fi
+    }
+    trap finish_backup EXIT
 
     # Enable maintenance mode
     echo "\$(date '+%Y-%m-%d %H:%M:%S') Enabling maintenance mode"
@@ -401,8 +435,7 @@ export RESTIC_PASSWORD="$RESTIC_PASSWORD"
         echo "\$(date '+%Y-%m-%d %H:%M:%S') Database backup completed successfully"
     else
         echo "\$(date '+%Y-%m-%d %H:%M:%S') ERROR: Nextcloud database backup failed"
-        sudo -u www-data php /var/www/nextcloud/occ maintenance:mode --off
-        notify_admin_gui "Restic backup failed!" "Database backup failed."
+        NOTIFICATION=("Restic backup failed!" "Database backup failed.")
         exit 1
     fi
 
@@ -412,8 +445,7 @@ export RESTIC_PASSWORD="$RESTIC_PASSWORD"
         echo "\$(date '+%Y-%m-%d %H:%M:%S') Nextcloud configuration backup completed successfully"
     else
         echo "\$(date '+%Y-%m-%d %H:%M:%S') ERROR: Nextcloud configuration backup failed"
-        sudo -u www-data php /var/www/nextcloud/occ maintenance:mode --off
-        notify_admin_gui "Restic backup failed!" "Nextcloud configuration backup failed."
+        NOTIFICATION=("Restic backup failed!" "Nextcloud configuration backup failed.")
         exit 1
     fi
 
@@ -423,8 +455,7 @@ export RESTIC_PASSWORD="$RESTIC_PASSWORD"
         echo "\$(date '+%Y-%m-%d %H:%M:%S') Initializing new repository"
         if ! restic init; then
             echo "\$(date '+%Y-%m-%d %H:%M:%S') ERROR: Restic repository initialization failed"
-            sudo -u www-data php /var/www/nextcloud/occ maintenance:mode --off
-            notify_admin_gui "Restic backup failed!" "Repository initialization failed."
+            NOTIFICATION=("Restic backup failed!" "Repository initialization failed.")
             exit 1
         fi
     fi
@@ -435,23 +466,17 @@ export RESTIC_PASSWORD="$RESTIC_PASSWORD"
         echo "\$(date '+%Y-%m-%d %H:%M:%S') Creating full backup including /mnt/ncdata"
         if ! restic backup "\$BACKUP_DIR" /mnt/ncdata --exclude-file="$RESTIC_EXCLUDES"; then
             echo "\$(date '+%Y-%m-%d %H:%M:%S') ERROR: Restic full backup failed"
-            sudo -u www-data php /var/www/nextcloud/occ maintenance:mode --off
-            notify_admin_gui "Restic backup failed!" "Full backup creation failed."
+            NOTIFICATION=("Restic backup failed!" "Full backup creation failed.")
             exit 1
         fi
     else
         echo "\$(date '+%Y-%m-%d %H:%M:%S') Creating minimal backup (config and database only)"
         if ! restic backup "\$BACKUP_DIR"; then
             echo "\$(date '+%Y-%m-%d %H:%M:%S') ERROR: Restic minimal backup failed"
-            sudo -u www-data php /var/www/nextcloud/occ maintenance:mode --off
-            notify_admin_gui "Restic backup failed!" "Minimal backup creation failed."
+            NOTIFICATION=("Restic backup failed!" "Minimal backup creation failed.")
             exit 1
         fi
     fi
-
-    # Clean up backup directory
-    echo "\$(date '+%Y-%m-%d %H:%M:%S') Cleaning up temporary backup directory"
-    rm -rf "\$BACKUP_DIR"
 
     # Apply retention policy
     echo "\$(date '+%Y-%m-%d %H:%M:%S') Applying retention policy"
@@ -459,9 +484,8 @@ export RESTIC_PASSWORD="$RESTIC_PASSWORD"
                       --keep-weekly "$BACKUP_RETENTION_WEEKLY" \
                       --keep-monthly "$BACKUP_RETENTION_MONTHLY" --prune; then
         echo "\$(date '+%Y-%m-%d %H:%M:%S') WARNING: Failed to apply retention policy"
-        notify_admin_gui \
-            "Restic retention policy not applied!" \
-            "The backup completed but repository retention policy failed.\nPlease check the logs at \$BACKUP_LOG"
+        NOTIFICATION=("Restic retention policy not applied!" \
+            "The backup completed but repository retention policy failed.\nPlease check the logs at \$BACKUP_LOG")
         exit 1
     fi
 
@@ -469,20 +493,14 @@ export RESTIC_PASSWORD="$RESTIC_PASSWORD"
     echo "\$(date '+%Y-%m-%d %H:%M:%S') Checking repository integrity"
     if ! restic check; then
         echo "\$(date '+%Y-%m-%d %H:%M:%S') ERROR: Repository check failed"
-        sudo -u www-data php /var/www/nextcloud/occ maintenance:mode --off
-        notify_admin_gui \
-            "Restic repository check failed!" \
-            "The backup completed but repository integrity check failed.\nPlease check the logs at \$BACKUP_LOG"
+        NOTIFICATION=("Restic repository check failed!" \
+            "The backup completed but repository integrity check failed.\nPlease check the logs at \$BACKUP_LOG")
         exit 1
     fi
 
-    # Disable maintenance mode
-    echo "\$(date '+%Y-%m-%d %H:%M:%S') Disabling maintenance mode"
-    sudo -u www-data php /var/www/nextcloud/occ maintenance:mode --off
-
     echo "----------------------------------------"
     echo "\$(date '+%Y-%m-%d %H:%M:%S') Backup completed successfully"
-    notify_admin_gui "Restic backup was successful." "Backup log available at: \$BACKUP_LOG"
+    NOTIFICATION=("Restic backup was successful." "Backup log available at: \$BACKUP_LOG")
 
 } 2>&1 | tee -a "\$BACKUP_LOG"
 
