@@ -2234,7 +2234,7 @@ zpool_disk_is_named_by_uuid() {
 # on it is mounted, used as swap, or part of an active LVM, RAID or ZFS. With -n it doesn't write.
 get_unused_disks() {
     local disk
-    for disk in $(lsblk -dno NAME,TYPE -e 1,2,7,11 | awk '$2 == "disk" {print $1}' | grep -v "mmcblk.*boot")
+    for disk in $(lsblk -dno NAME,TYPE,RO -e 1,2,7,11 | awk '$2 == "disk" && $3 == 0 {print $1}' | grep -v "mmcblk.*boot")
     do
         if wipefs -a -n "/dev/$disk" >/dev/null 2>&1
         then
