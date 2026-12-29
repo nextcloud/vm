@@ -24,6 +24,8 @@ format() {
 #These functions return exit codes: 0 = found, 1 = not found
 isMounted() { findmnt -rno SOURCE,TARGET "$1" >/dev/null;} #path or device
 isPathMounted() { findmnt -rno        TARGET "$1" >/dev/null;} #path   only
+# badblocks prints every block that isn't all zeros or can't be read, and that includes an incomplete last block
+isEmpty() { local blocks; blocks=$(badblocks -b 4096 -c 1024 -e 1 -t 0 "$1" "$((($(blockdev --getsize64 "$1") - 1) / 4096))") && [ -z "$blocks" ];}
 
 if isPathMounted "/mnt/ncdata";      #Spaces in path names are ok.
 then
@@ -85,7 +87,7 @@ then
     then
         print_text_in_color "$ICyan" "Checking that $DISKTYPE is empty, this can take long on a large disk..."
     fi
-    if { [ -n "$PROVISIONING" ] && ! cmp -s -n "$(blockdev --getsize64 "$DISKTYPE")" /dev/zero "$DISKTYPE"; } \
+    if { [ -n "$PROVISIONING" ] && ! isEmpty "$DISKTYPE"; } \
     || { [ -z "$PROVISIONING" ] && ! ask_to_format "$DISKTYPE"; }
     then
         msg_box "$DISKTYPE was not formatted, and this script will now exit. Please start over when you have an empty disk, or choose another one."
