@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# T&M Hansson IT AB © - 2026, https://www.hanssonit.se/
+# T&M Hansson IT AB © - 2027, https://www.hanssonit.se/
 # Copyright © 2021 Simon Lindner (https://github.com/szaimen)
 
 true
@@ -140,7 +140,7 @@ then
     cat << SMART_NOTIFICATION > "$SCRIPTS/smart-notification.sh"
 #!/bin/bash
 
-# T&M Hansson IT AB © - 2026, https://www.hanssonit.se/
+# T&M Hansson IT AB © - 2027, https://www.hanssonit.se/
 # Copyright © 2021 Simon Lindner (https://github.com/szaimen)
 
 true
@@ -202,7 +202,7 @@ $SCRIPTS/smart-notification.sh -s (S/../.././01|L/../../6/02)"
     cat << SMART_NOTIFICATION > "$SCRIPTS/smart-notification.sh"
 #!/bin/bash
 
-# T&M Hansson IT AB © - 2026, https://www.hanssonit.se/
+# T&M Hansson IT AB © - 2027, https://www.hanssonit.se/
 # Copyright © 2021 Simon Lindner (https://github.com/szaimen)
 
 true
